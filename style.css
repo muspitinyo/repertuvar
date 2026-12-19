@@ -340,3 +340,18 @@ h1 { font-size: 28px; }
 .tabs button:not(.on):active { color: var(--text); }
 @media (max-width: 760px) { .tabs button { padding: 8px 12px; } .brand .wordmark { display: none; } }
 .chips { cursor: grab; }
+
+/* ===== v0.5: gecede çalındı işareti ===== */
+:root { --played: #e2eedd; --played-ink: #3d6b35; }
+html.dark { --played: rgba(110, 170, 100, .16); --played-ink: #9ccf90; }
+.night-list #nightlist { padding-left: 46px; }
+.night-list .hint { padding-left: 46px; }
+.night-row { padding-left: 6px; padding-right: 6px; border-radius: 10px; overflow: visible; }
+.night-row .played-box { position: absolute; left: -46px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--line-strong); background: var(--surface); box-shadow: var(--shadow-s); color: transparent; display: flex; align-items: center; justify-content: center; }
+.night-row .played-box svg { width: 20px; height: 20px; }
+.night-row.played { background: var(--played); }
+.night-row.played .played-box { background: var(--played-ink); border-color: var(--played-ink); color: #fff; }
+.night-row.played .num { color: var(--played-ink); }
+.night-row.played::after, .night-row:has(+ .played)::after { display: none; }
+.night-row .grip { margin-left: -4px; }
+.night-row.played + .night-row.played { margin-top: 4px; }
