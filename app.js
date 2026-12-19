@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.2.0';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -7,7 +7,7 @@ const T = Theory;
 const defaults = () => ({
   songs: [],
   nights: [],            // {id, date: 'YYYY-MM-DD', songIds: [], archived: bool}
-  prefs: { dark: false, fontSize: 21, delay: 5, keepAwake: true },
+  prefs: { theme: 'light', fontSize: 21, delay: 5, keepAwake: true },
 });
 let data = load();
 
@@ -17,7 +17,9 @@ function load() {
     if (!raw) return defaults();
     const d = JSON.parse(raw);
     const base = defaults();
-    return { ...base, ...d, prefs: { ...base.prefs, ...(d.prefs || {}) } };
+    const prefs = { ...base.prefs, ...(d.prefs || {}) };
+    if ('dark' in prefs) { if (!d.prefs.theme) prefs.theme = prefs.dark ? 'dark' : 'light'; delete prefs.dark; }
+    return { ...base, ...d, prefs };
   } catch (e) { return defaults(); }
 }
 function save() {
@@ -112,10 +114,14 @@ const ui = {
   keyPanel: false, openNight: null, editId: null,
 };
 
+const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => data.prefs.theme === 'dark' || (data.prefs.theme === 'system' && darkMQ.matches);
+darkMQ.addEventListener && darkMQ.addEventListener('change', () => applyTheme());
 function applyTheme() {
-  document.documentElement.classList.toggle('dark', !!data.prefs.dark);
+  const dark = isDark();
+  document.documentElement.classList.toggle('dark', dark);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = data.prefs.dark ? '#1c1819' : '#f6f2ee';
+  if (meta) meta.content = dark ? '#1c1819' : '#f6f2ee';
 }
 
 function go(view, extra = {}) {
@@ -523,7 +529,8 @@ function viewHistory() {
         <div class="cell-main"><div class="title">${fmtDate(n.date)}</div><div class="sub">${songs.slice(0, 4).map((s) => esc(s.title)).join(', ')}${songs.length > 4 ? '…' : ''}</div></div>
         <div class="cell">${songs.length} şarkı</div>
       </button>
-      ${open ? `<ol class="sublist">${songs.map((s) => `<li data-act="open-hist" data-night="${n.id}" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${esc(s.artist || '')}</span></li>`).join('')}</ol>` : ''}
+      ${open ? `<ol class="sublist">${songs.map((s) => `<li data-act="open-hist" data-night="${n.id}" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${esc(s.artist || '')}</span></li>`).join('')}</ol>
+      <div class="sub-actions"><button class="btn" data-act="reuse-night" data-id="${n.id}">Bu listeyi bu geceye kopyala</button></div>` : ''}
     </li>`;
   }).join('');
   return `
@@ -541,6 +548,59 @@ function viewHistory() {
   </section>`;
 }
 
+function reuseNight(id) {
+  const src = data.nights.find((n) => n.id === id); if (!src) return;
+  const ids = src.songIds.filter((x) => songById(x));
+  let n = currentNight();
+  if (n && n.songIds.length) {
+    if (!confirm('Bu gecenin listesinde şarkı var. Bu listedeki şarkılar sonuna eklensin mi?')) return;
+    n.songIds = [...n.songIds, ...ids.filter((x) => !n.songIds.includes(x))];
+  } else if (n) {
+    n.songIds = ids; n.date = todayISO();
+  } else {
+    data.nights.push({ id: uid(), date: todayISO(), songIds: ids, archived: false });
+  }
+  save(); go('night', { pickerOpen: false });
+}
+
+/* ---------- Yedek ---------- */
+async function backup() {
+  const stamp = todayISO();
+  const json = JSON.stringify({ app: 'repertuvar', version: APP_VERSION, saved: new Date().toISOString(), data }, null, 1);
+  const name = `repertuvar-yedek-${stamp}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  const done = () => { data.lastBackup = Date.now(); save(); render(); };
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: name });
+      done(); return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  done();
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'restore') return;
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const obj = JSON.parse(r.result);
+      const d = obj && obj.app === 'repertuvar' ? obj.data : null;
+      if (!d || !Array.isArray(d.songs) || !Array.isArray(d.nights)) throw new Error('biçim');
+      const when = obj.saved ? new Date(obj.saved).toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      if (!confirm(`Yedek: ${d.songs.length} şarkı, ${d.nights.length} gece${when ? ' (' + when + ')' : ''}.\nBu iPad’deki verinin yerine geçsin mi?`)) return;
+      localStorage.setItem(STORE_KEY, JSON.stringify(d));
+      data = load(); save(); go('library');
+    } catch (err) { alert('Bu dosya bir Repertuvar yedeği değil.'); }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+});
+
 /* ---------- Ayarlar ---------- */
 function viewSettings() {
   const p = data.prefs;
@@ -549,8 +609,8 @@ function viewSettings() {
   <section class="page">
     <div class="page-head"><div><h1>Ayarlar</h1><div class="meta">Sürüm ${APP_VERSION}</div></div></div>
     <ul class="list settings">
-      <li class="row"><div class="cell-main"><div class="title">Karanlık mod</div><div class="sub">Sahnede göz almayan koyu görünüm</div></div>
-        <button class="switch${p.dark ? ' on' : ''}" data-act="pref-toggle" data-k="dark" aria-pressed="${p.dark}"><span></span></button></li>
+      <li class="row"><div class="cell-main"><div class="title">Tema</div><div class="sub">Karanlık: sahnede göz almayan koyu görünüm. Sistem: iPad’in ayarına uyar.</div></div>
+        <div class="seg choice">${[['light', 'Açık'], ['dark', 'Karanlık'], ['system', 'Sistem']].map(([k, l]) => `<button class="${p.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div></li>
       <li class="row"><div class="cell-main"><div class="title">Ekran kararmasın</div><div class="sub">${wake}</div></div>
         <button class="switch${p.keepAwake ? ' on' : ''}" data-act="pref-toggle" data-k="keepAwake" aria-pressed="${p.keepAwake}"><span></span></button></li>
       <li class="row"><div class="cell-main"><div class="title">Yazı boyu</div><div class="sub">Şarkı ekranındaki A− / A+ ile de değişir</div></div>
@@ -558,7 +618,14 @@ function viewSettings() {
       <li class="row"><div class="cell-main"><div class="title">Kaydırma öncesi bekleme</div><div class="sub">Başlat’a dokunduktan sonra geri sayım</div></div>
         <div class="seg"><button data-act="delay" data-d="-1">−</button><span class="val">${p.delay} sn</span><button data-act="delay" data-d="1">+</button></div></li>
     </ul>
-    <p class="hint">Bütün veriler yalnızca bu iPad’de saklanır. ${data.songs.length} şarkı, ${data.nights.length} gece kayıtlı.</p>
+    <h2 class="sec">Yedek</h2>
+    <ul class="list settings">
+      <li class="row"><div class="cell-main"><div class="title">Yedek al</div><div class="sub">Bütün şarkılar, ayarlar ve geceler tek dosyaya yazılır. Dosyalar’a ya da iCloud Drive’a kaydet.</div></div>
+        <button class="btn" data-act="backup">Yedek al</button></li>
+      <li class="row"><div class="cell-main"><div class="title">Yedekten yükle</div><div class="sub">Seçilen yedek, bu iPad’deki verinin yerine geçer.</div></div>
+        <label class="btn">Dosya seç<input type="file" accept=".json,application/json" id="restore" hidden></label></li>
+    </ul>
+    <p class="hint">Bütün veriler yalnızca bu iPad’de saklanır. ${data.songs.length} şarkı, ${data.nights.length} gece kayıtlı.${data.lastBackup ? ' Son yedek: ' + new Date(data.lastBackup).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + '.' : ''}</p>
   </section>`;
 }
 
@@ -595,6 +662,9 @@ document.addEventListener('click', (e) => {
     case 'pref-toggle': data.prefs[t.dataset.k] = !data.prefs[t.dataset.k]; save(); if (t.dataset.k === 'keepAwake') { data.prefs.keepAwake ? Wake.enable().then(render) : Wake.disable(); } render(); break;
     case 'night-new': newNight(); break;
     case 'night-end': endNight(); break;
+    case 'theme': data.prefs.theme = t.dataset.k; save(); render(); break;
+    case 'backup': backup(); break;
+    case 'reuse-night': reuseNight(id); break;
     case 'picker': ui.pickerOpen = !ui.pickerOpen; render(); break;
     case 'night-toggle': {
       const n = currentNight(); if (!n) break;

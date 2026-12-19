@@ -2,4 +2,4 @@
 
 iPad için gitar repertuvarı. İnternetsiz çalışan web uygulaması (PWA), GitHub Pages'te yayınlanır. Veriler yalnızca cihazda (localStorage) tutulur.
 
-Sürüm: 0.1.1
+Sürüm: 0.2.0

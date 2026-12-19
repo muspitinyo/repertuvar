@@ -234,3 +234,10 @@ h1 { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
 
 .sec-row { list-style: none; border-bottom: 1px solid var(--line); }
 .sec-row .sec { margin: 18px 0 8px; }
+
+.seg.choice button { padding: 0 14px; font-weight: 500; border-left: 1px solid var(--line); }
+.seg.choice button:first-child { border-left: 0; }
+.seg.choice button.on { background: var(--accent); color: var(--accent-ink); }
+label.btn { cursor: pointer; }
+.sub-actions { padding: 4px 0 16px 24px; border-bottom: 1px solid var(--line); }
+.night-item.open .sublist { border-bottom: 0; padding-bottom: 4px; }
