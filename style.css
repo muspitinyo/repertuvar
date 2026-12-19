@@ -355,3 +355,13 @@ html.dark { --played: rgba(110, 170, 100, .16); --played-ink: #9ccf90; }
 .night-row.played::after, .night-row:has(+ .played)::after { display: none; }
 .night-row .grip { margin-left: -4px; }
 .night-row.played + .night-row.played { margin-top: 4px; }
+
+/* ===== v0.5.1: Önerilen aç/kapa, sanatçıya göre ===== */
+.toolbar { display: flex; gap: 12px; align-items: center; }
+.toolbar .search { flex: 1; }
+.toolbar .seg { height: 42px; flex: none; }
+.sec-toggle { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 4px 0; }
+.sec-toggle .chev { display: inline-flex; transition: transform .15s; }
+.sec-toggle .chev svg { width: 16px; height: 16px; }
+.sec-toggle.open .chev { transform: rotate(90deg); }
+.artist-row .sec { color: var(--text); }

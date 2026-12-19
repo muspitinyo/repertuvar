@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.5.1';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -159,8 +159,19 @@ function viewLibrary() {
       <div class="cell use">${counts.get(s.id) ? counts.get(s.id) + ' gece' : ''}</div>
       <div class="cell mark">${inNight.has(s.id) ? '<span class="tag">Bu gece</span>' : ''}</div>
     </li>`;
-  const rows = (suggested.length ? `<li class="sec-row"><h2 class="sec">Önerilen <span class="muted">en sık çalınanlar</span></h2></li>${suggested.map(rowHTML).join('')}<li class="sec-row"><h2 class="sec">Bütün şarkılar</h2></li>` : '')
-    + list.map(rowHTML).join('');
+  const showSug = !!data.prefs.showSuggested;
+  const byArtist = data.prefs.libView === 'artist';
+  let main;
+  if (byArtist) {
+    const groups = new Map();
+    for (const s of list) { const a = (s.artist || '').trim() || 'Sanatçısı yok'; if (!groups.has(a)) groups.set(a, []); groups.get(a).push(s); }
+    main = [...groups.keys()].sort((a, b) => (a === 'Sanatçısı yok') - (b === 'Sanatçısı yok') || collator.compare(a, b))
+      .map((a) => `<li class="sec-row artist-row"><h2 class="sec">${esc(a)} <span class="muted">${groups.get(a).length} şarkı</span></h2></li>${groups.get(a).map(rowHTML).join('')}`).join('');
+  } else {
+    main = (suggested.length ? '<li class="sec-row"><h2 class="sec">Bütün şarkılar <span class="muted">A’dan Z’ye</span></h2></li>' : '') + list.map(rowHTML).join('');
+  }
+  const rows = (suggested.length ? `<li class="sec-row"><button class="sec sec-toggle${showSug ? ' open' : ''}" data-act="toggle-suggested" aria-expanded="${showSug}"><span class="chev">${ICON.next}</span>Önerilen <span class="muted">en sık çalınanlar · ${suggested.length}</span></button></li>${showSug ? suggested.map(rowHTML).join('') : ''}` : '')
+    + main;
   return `
   <section class="page">
     <div class="page-head">
@@ -169,6 +180,7 @@ function viewLibrary() {
     </div>
     <div class="toolbar">
       <input class="search" type="search" placeholder="Şarkı veya sanatçı ara" value="${esc(ui.query)}" data-input="query" autocomplete="off" autocorrect="off">
+      <div class="seg choice">${[['az', 'A–Z'], ['artist', 'Sanatçıya göre']].map(([k, l]) => `<button class="${(data.prefs.libView || 'az') === k ? 'on' : ''}" data-act="lib-view" data-k="${k}">${l}</button>`).join('')}</div>
     </div>
     ${data.songs.length ? `
     <div class="list-head song-cols"><div>Şarkı</div><div>Ton</div><div>Süre</div><div>Kullanım</div><div></div></div>
@@ -718,6 +730,8 @@ document.addEventListener('click', (e) => {
     case 'pref-toggle': data.prefs[t.dataset.k] = !data.prefs[t.dataset.k]; save(); if (t.dataset.k === 'keepAwake') { data.prefs.keepAwake ? Wake.enable().then(render) : Wake.disable(); } render(); break;
     case 'night-new': newNight(); break;
     case 'night-end': endNight(); break;
+    case 'toggle-suggested': data.prefs.showSuggested = !data.prefs.showSuggested; save(); render(); break;
+    case 'lib-view': data.prefs.libView = t.dataset.k; save(); render(); break;
     case 'theme': data.prefs.theme = t.dataset.k; save(); render(); break;
     case 'backup': backup(); break;
     case 'reuse-night': reuseNight(id); break;
