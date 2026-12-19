@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -299,7 +299,8 @@ function viewSong() {
   const st = songSettings(s);
   const target = T.parseKey(st.key);
   const orig = T.parseKey(s.key);
-  const opts = T.capoOptions(st.key);
+  const allOpts = T.capoOptions(st.key);
+  const opts = [...allOpts.filter((o) => o.easy), ...allOpts.filter((o) => !o.easy)]; // kolaylar başta
   const cur = opts.find((o) => o.capo === st.capo) || opts[0];
   const ctx = nightContext();
   const backLabel = { library: 'Şarkılar', night: 'Bu gece', history: 'Geçmiş' }[ui.from] || 'Şarkılar';
