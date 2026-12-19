@@ -231,3 +231,6 @@ h1 { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
   .fields { grid-template-columns: 1fr 1fr; }
   .keygrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+.sec-row { list-style: none; border-bottom: 1px solid var(--line); }
+.sec-row .sec { margin: 18px 0 8px; }

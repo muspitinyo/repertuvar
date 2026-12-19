@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.1.1';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -33,7 +33,7 @@ const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
 
 function usageCounts() {
   const m = new Map();
-  for (const n of data.nights) for (const id of new Set(n.songIds)) m.set(id, (m.get(id) || 0) + 1);
+  for (const n of data.nights) if (n.archived) for (const id of new Set(n.songIds)) m.set(id, (m.get(id) || 0) + 1);
   return m;
 }
 function songSettings(s) {
@@ -143,14 +143,18 @@ function viewLibrary() {
   const list = sortSongs(data.songs).filter((s) => !q || norm(s.title + ' ' + s.artist).includes(q));
   const night = currentNight();
   const inNight = new Set(night ? night.songIds : []);
-  const rows = list.map((s) => `
+  const suggested = q ? [] : data.songs.filter((s) => counts.get(s.id))
+    .sort((a, b) => counts.get(b.id) - counts.get(a.id) || collator.compare(a.title, b.title)).slice(0, 6);
+  const rowHTML = (s) => `
     <li class="row song-row" data-act="open" data-id="${s.id}">
       <div class="cell-main"><div class="title">${esc(s.title)}</div><div class="sub">${esc(s.artist || '—')}</div></div>
       <div class="cell key">${fmtKeyHTML(s.key)}</div>
       <div class="cell dur">${fmtDur(s.duration)}</div>
       <div class="cell use">${counts.get(s.id) ? counts.get(s.id) + ' gece' : ''}</div>
       <div class="cell mark">${inNight.has(s.id) ? '<span class="tag">Bu gece</span>' : ''}</div>
-    </li>`).join('');
+    </li>`;
+  const rows = (suggested.length ? `<li class="sec-row"><h2 class="sec">Önerilen <span class="muted">en sık çalınanlar</span></h2></li>${suggested.map(rowHTML).join('')}<li class="sec-row"><h2 class="sec">Bütün şarkılar</h2></li>` : '')
+    + list.map(rowHTML).join('');
   return `
   <section class="page">
     <div class="page-head">
@@ -375,7 +379,7 @@ const Scroller = {
     const max = el.scrollHeight - el.clientHeight;
     if (Math.abs(el.scrollTop - this.acc) > 3) this.acc = el.scrollTop; // elle kaydırıldıysa oradan sürdür
     const s = songById(ui.songId);
-    const dur = (s && s.duration) || 180;
+    const dur = Math.max(10, ((s && s.duration) || 180) - data.prefs.delay);
     const speed = s ? songSettings(s).speed : 1;
     this.acc = Math.min(max, this.acc + (max / dur) * speed * dt);
     el.scrollTop = this.acc;
@@ -404,7 +408,7 @@ function viewNight() {
     <section class="page">
       <div class="page-head"><div><h1>Bu gece</h1><div class="meta">${fmtDate(todayISO())}</div></div>
         <button class="btn primary" data-act="night-new">Bu geceyi başlat</button></div>
-      <div class="empty"><p>Bu gece için liste yok.</p><p class="muted">Başlatınca şarkıları ekler, sırayı sürükleyerek değiştirirsin. Önceki geceler Geçmiş’te saklanır.</p></div>
+      <div class="empty"><p>Bu gece için liste yok.</p><p class="muted">Başlatınca şarkıları ekler, sırayı sürükleyerek değiştirirsin. Gece bitince liste Geçmiş’e kaydedilir, şarkıların kullanım sayısı artar.</p></div>
     </section>`;
   }
   const songs = n.songIds.map(songById).filter(Boolean);
@@ -424,11 +428,11 @@ function viewNight() {
     <div class="page-head">
       <div><h1>Bu gece</h1><div class="meta">${fmtDate(n.date)} · ${songs.length} şarkı · toplam ${fmtDur(total)}</div></div>
       <div class="actions">
-        <button class="btn quiet" data-act="night-new">Yeni gece başlat</button>
+        <button class="btn quiet" data-act="night-end">Geceyi bitir</button>
         <button class="btn primary${ui.pickerOpen ? ' on' : ''}" data-act="picker">${ui.pickerOpen ? ICON.check + '<span>Bitti</span>' : ICON.plus + '<span>Şarkı ekle</span>'}</button>
       </div>
     </div>
-    ${old ? `<div class="notice">Bu liste ${fmtDate(n.date, { day: 'numeric', month: 'long' })} tarihli. Bu gece için baştan kurmak istersen “Yeni gece başlat”a dokun; bu liste Geçmiş’e taşınır.</div>` : ''}
+    ${old ? `<div class="notice">Bu liste ${fmtDate(n.date, { day: 'numeric', month: 'long' })} tarihli. Bu gece için baştan kurmak istersen “Geceyi bitir”e dokun; liste Geçmiş’e kaydedilir.</div>` : ''}
     <div class="night-layout${ui.pickerOpen ? ' with-picker' : ''}">
       <div class="night-list">
         ${songs.length ? `<ul class="list" id="nightlist">${rows}</ul><p class="hint">Sırayı değiştirmek için soldaki çizgilerden tutup sürükle.</p>` :
@@ -462,13 +466,15 @@ function viewPicker(n) {
   </aside>`;
 }
 
+function endNight() {
+  const n = currentNight(); if (!n) return;
+  if (!n.songIds.length) { data.nights = data.nights.filter((x) => x !== n); save(); render(); return; }
+  if (!confirm('Gece bitsin mi? Liste Geçmiş’e kaydedilir ve şarkıların kullanım sayısı artar.')) return;
+  n.archived = true; ui.pickerOpen = false;
+  save(); render();
+}
 function newNight() {
-  const n = currentNight();
-  if (n) {
-    if (!n.songIds.length) { n.date = todayISO(); save(); render(); return; }
-    if (!confirm('Bu liste Geçmiş’e taşınacak ve bu gece için boş bir liste açılacak. Devam edilsin mi?')) return;
-    n.archived = true;
-  }
+  if (currentNight()) return;
   data.nights.push({ id: uid(), date: todayISO(), songIds: [], archived: false });
   ui.pickerOpen = true;
   save(); render();
@@ -525,7 +531,7 @@ function viewHistory() {
     <div class="page-head"><div><h1>Geçmiş geceler</h1><div class="meta">${past.length} gece</div></div></div>
     <div class="two-col">
       <div>
-        ${past.length ? `<ul class="list">${nights}</ul>` : '<div class="empty"><p>Henüz geçmiş gece yok.</p><p class="muted">“Yeni gece başlat” dediğinde önceki liste buraya gelir.</p></div>'}
+        ${past.length ? `<ul class="list">${nights}</ul>` : '<div class="empty"><p>Henüz geçmiş gece yok.</p><p class="muted">“Bu gece” ekranında “Geceyi bitir” dediğinde liste buraya kaydedilir.</p></div>'}
       </div>
       <aside>
         <h2 class="sec">En sık çalınanlar</h2>
@@ -588,6 +594,7 @@ document.addEventListener('click', (e) => {
     case 'delay': data.prefs.delay = Math.max(0, Math.min(15, data.prefs.delay + +t.dataset.d)); save(); render(); break;
     case 'pref-toggle': data.prefs[t.dataset.k] = !data.prefs[t.dataset.k]; save(); if (t.dataset.k === 'keepAwake') { data.prefs.keepAwake ? Wake.enable().then(render) : Wake.disable(); } render(); break;
     case 'night-new': newNight(); break;
+    case 'night-end': endNight(); break;
     case 'picker': ui.pickerOpen = !ui.pickerOpen; render(); break;
     case 'night-toggle': {
       const n = currentNight(); if (!n) break;

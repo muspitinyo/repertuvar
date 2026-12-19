@@ -1,5 +1,5 @@
 /* İnternetsiz çalışma: uygulama dosyaları önbellekte tutulur. Sürüm değişince önbellek yenilenir. */
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const CACHE = 'repertuvar-' + VERSION;
 const FILES = [
   './', 'index.html', 'style.css?v=' + VERSION, 'theory.js?v=' + VERSION, 'app.js?v=' + VERSION,
