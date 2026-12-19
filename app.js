@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.5.1';
+const APP_VERSION = '0.6.0';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -216,7 +216,9 @@ function viewEdit() {
             <optgroup label="Minör">${keys.slice(12).map(opt).join('')}</optgroup>
           </select></label>
         <label class="f f-dur"><span>Süre (dk:sn)</span><input name="duration" inputmode="numeric" placeholder="3:45" value="${s?.duration ? fmtDur(s.duration) : ''}"></label>
+        <label class="f f-bpm"><span>Tempo (BPM)</span><input name="bpm" inputmode="numeric" placeholder="90" value="${s?.bpm || ''}"></label>
       </div>
+      <label class="f f-note"><span>Not</span><input name="note" maxlength="140" placeholder="Örneğin: girişte 2 tur, son nakaratı tekrarla" value="${esc(s?.note)}"></label>
       <label class="f f-lyrics"><span>Sözler ve akorlar</span>
         <textarea name="lyrics" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Am          G&#10;Sözün üstündeki satıra akorları yaz&#10;F             E&#10;ya da akor sitesinden olduğu gibi yapıştır">${esc(s?.lyrics)}</textarea></label>
       <p class="hint">Akorları sözün üstündeki satırda, sitede göründüğü hizada bırak. [Nakarat] veya “Giriş:” gibi satırlar bölüm başlığı olarak görünür.</p>
@@ -231,12 +233,15 @@ function saveSong() {
   if (!title) { alert('Şarkı adı gerekli.'); return; }
   const duration = parseDur(fd.duration);
   if (Number.isNaN(duration)) { alert('Süreyi 3:45 biçiminde yaz.'); return; }
+  const bpmRaw = String(fd.bpm || '').trim();
+  const bpm = bpmRaw ? parseInt(bpmRaw, 10) : 0;
+  if (bpmRaw && !(bpm >= 30 && bpm <= 300)) { alert('Tempoyu 30 ile 300 arasında bir sayı olarak yaz.'); return; }
   let key = fd.key || T.guessKey(fd.lyrics);
   if (!key) { alert('Orijinal tonu seç (akorlardan bulunamadı).'); return; }
   let s = ui.editId ? songById(ui.editId) : null;
   if (!s) { s = { id: uid(), created: Date.now() }; data.songs.push(s); }
   if (s.key && s.key !== key) s.settings = null; // ton değişti: ayarları sıfırla
-  Object.assign(s, { title, artist: fd.artist.trim(), key, duration, lyrics: fd.lyrics, updated: Date.now() });
+  Object.assign(s, { title, artist: fd.artist.trim(), key, duration, bpm, note: (fd.note || '').trim(), lyrics: fd.lyrics, updated: Date.now() });
   songSettings(s);
   save();
   go('song', { songId: s.id, from: ui.from === 'song' ? 'library' : ui.from });
@@ -331,9 +336,16 @@ function viewSong() {
       <button class="link" data-act="back">${ICON.back}<span>${backLabel}</span></button>
       <div class="song-title">
         <h1>${esc(s.title)}</h1>
-        <div class="meta">${esc(s.artist || '')}${s.artist ? ' · ' : ''}Orijinal ${fmtKeyHTML(s.key)} · ${fmtDur(s.duration)}</div>
+        <div class="meta">${esc(s.artist || '')}${s.artist ? ' · ' : ''}Orijinal ${fmtKeyHTML(s.key)} · ${fmtDur(s.duration)}${s.bpm ? ' · ' + s.bpm + ' BPM' : ''}</div>
       </div>
-      <button class="btn quiet" data-act="edit">Düzenle</button>
+      <div class="head-actions">
+        ${ctx ? `<div class="nextnav">
+          <button class="btn icon" data-act="goto" data-id="${ctx.prev ? ctx.prev.id : ''}" ${ctx.prev ? '' : 'disabled'} aria-label="Önceki şarkı">${ICON.back}</button>
+          <span class="pos">${ctx.i + 1} / ${ctx.ids.length}</span>
+          ${ctx.next ? `<button class="btn next" data-act="goto" data-id="${ctx.next.id}"><span class="nl">Sıradaki</span><span class="nt">${esc(ctx.next.title)}</span>${ICON.next}</button>` : '<span class="btn next disabled"><span class="nl">Son şarkı</span></span>'}
+        </div>` : ''}
+        <button class="btn quiet" data-act="edit">Düzenle</button>
+      </div>
     </div>
     <div class="controls">
       <div class="ctl ctl-key">
@@ -359,6 +371,7 @@ function viewSong() {
     ${ui.keyPanel ? `<div class="keypanel"><div class="keygrid">${keyBtns}</div><p class="hint">“kolay”: kaposuz, açık akorlarla çalınır. Ton seçince en uygun kapo kendiliğinden gelir; altından başka kapoyu seçebilirsin.</p></div>` : ''}
     <div class="capo-line">${cur.capo ? `Kapo <b>${cur.capo}</b>. perdeye, <b>${fmtKeyHTML(cur.shape)}</b> tonundaki şekillerle çal. Duyulan ton ${fmtKeyHTML(st.key)}.` : `Kaposuz, ${fmtKeyHTML(st.key)} tonundaki akorlarla çal.`}</div>
     <div class="sheet-scroll" id="sheet">
+      ${s.note ? `<div class="song-note"><span>Not</span>${esc(s.note)}</div>` : ''}
       <div class="sheet" style="--fs:${data.prefs.fontSize}px">${renderSheet(s)}</div>
       ${ctx ? `<div class="sheet-end">
         ${ctx.prev ? `<button class="link" data-act="goto" data-id="${ctx.prev.id}">${ICON.back}<span>${esc(ctx.prev.title)}</span></button>` : '<span></span>'}
@@ -396,14 +409,48 @@ function bindSong() {
   }
 }
 
+/* ---------- Metronom: başlarken tık ---------- */
+const Metro = {
+  ctx: null, nodes: [],
+  countIn(bpm, seconds) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!this.ctx) this.ctx = new AC();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.stop();
+      const beat = 60 / bpm;
+      const n = Math.max(4, Math.floor(seconds / beat));
+      const t0 = this.ctx.currentTime + 0.08;
+      for (let i = 0; i < n; i++) {
+        const t = t0 + i * beat;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.frequency.value = i % 4 === 0 ? 1600 : 1000;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(i % 4 === 0 ? 0.6 : 0.35, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+        o.connect(g).connect(this.ctx.destination);
+        o.start(t); o.stop(t + 0.08);
+        this.nodes.push(o);
+      }
+      return n * beat;
+    } catch (e) { return 0; }
+  },
+  stop() { this.nodes.forEach((o) => { try { o.stop(); } catch (e) {} }); this.nodes = []; },
+};
+
 /* ---------- Otomatik kaydırma ---------- */
 const Scroller = {
   running: false, waiting: false, raf: 0, timer: 0, acc: 0, last: 0,
   toggle() { (this.running || this.waiting) ? this.stop() : this.start(); },
   start() {
     const el = $('#sheet'); if (!el) return;
-    if (el.scrollHeight - el.clientHeight < 4) return;
     let left = data.prefs.delay;
+    const song = songById(ui.songId);
+    if (song && song.bpm) {
+      const dur = Metro.countIn(song.bpm, left) || 0;
+      left = Math.max(left, Math.ceil(dur)); // tıklar bitmeden kaydırma başlamasın
+    }
+    if (el.scrollHeight - el.clientHeight < 4) return; // kaydıracak yer yok: yalnız tık çalar
     this.waiting = true; this.updateBtn();
     const tick = () => {
       if (!this.waiting) return;
@@ -434,6 +481,7 @@ const Scroller = {
     this.raf = requestAnimationFrame((t) => this.loop(t));
   },
   stop() {
+    if (this.waiting) Metro.stop();
     this.running = false; this.waiting = false;
     cancelAnimationFrame(this.raf); clearTimeout(this.timer);
     const cd = $('#countdown'); if (cd) cd.hidden = true;
@@ -475,7 +523,7 @@ function viewNight() {
   return `
   <section class="page">
     <div class="page-head">
-      <div><h1>Bu gece</h1><div class="meta">${fmtDate(n.date)} · ${songs.length} şarkı · toplam ${fmtDur(total)}${played.size ? ` · ${songs.filter((x) => played.has(x.id)).length} çalındı` : ''}</div></div>
+      <div><h1>Bu gece</h1><div class="meta">${fmtDate(n.date)} · ${songs.length} şarkı · toplam ${fmtDur(total)}${played.size ? ` · ${songs.filter((x) => played.has(x.id)).length} çalındı · kalan ${fmtDur(songs.filter((x) => !played.has(x.id)).reduce((a, x) => a + (x.duration || 0), 0)) || '0:00'}` : ''}</div></div>
       <div class="actions">
         <button class="btn quiet" data-act="night-end">Geceyi bitir</button>
         <button class="btn primary${ui.pickerOpen ? ' on' : ''}" data-act="picker">${ui.pickerOpen ? ICON.check + '<span>Bitti</span>' : ICON.plus + '<span>Şarkı ekle</span>'}</button>

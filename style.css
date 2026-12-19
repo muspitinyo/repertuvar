@@ -365,3 +365,20 @@ html.dark { --played: rgba(110, 170, 100, .16); --played-ink: #9ccf90; }
 .sec-toggle .chev svg { width: 16px; height: 16px; }
 .sec-toggle.open .chev { transform: rotate(90deg); }
 .artist-row .sec { color: var(--text); }
+
+/* ===== v0.6: sıradaki şarkı, not, tempo ===== */
+.fields { grid-template-columns: 2fr 1.5fr 1fr 1fr .9fr; }
+.f-note { margin-top: 16px; }
+.head-actions { display: flex; align-items: center; gap: 12px; }
+.nextnav { display: flex; align-items: center; gap: 8px; }
+.nextnav .pos { font-size: 13px; color: var(--muted); font-style: italic; min-width: 38px; text-align: center; }
+.btn.icon { width: 44px; height: 44px; padding: 0; justify-content: center; }
+.btn.icon[disabled] { opacity: .35; }
+.btn.next { height: 44px; gap: 8px; max-width: 280px; }
+.btn.next .nl { font-size: 12px; color: var(--muted); font-style: italic; font-weight: 400; }
+.btn.next .nt { overflow: hidden; text-overflow: ellipsis; color: var(--accent); font-family: var(--head); font-weight: 700; letter-spacing: -.3px; }
+.btn.next.disabled { opacity: .6; box-shadow: none; }
+.song-note { margin: 18px var(--pad) 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-style: italic; font-size: 16px; display: flex; gap: 10px; align-items: baseline; max-width: 900px; }
+.song-note span { font-style: normal; font-family: var(--head); font-weight: 700; color: var(--accent); letter-spacing: -.3px; font-size: 14px; }
+@media (max-width: 900px) { .btn.next .nt { max-width: 140px; } .song-head { gap: 12px; } }
+@media (max-width: 760px) { .fields { grid-template-columns: 1fr 1fr; } }
