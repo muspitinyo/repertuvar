@@ -1,0 +1,634 @@
+'use strict';
+const APP_VERSION = '0.1.0';
+const STORE_KEY = 'repertuvar.data.v1';
+const T = Theory;
+
+/* ---------- Veri ---------- */
+const defaults = () => ({
+  songs: [],
+  nights: [],            // {id, date: 'YYYY-MM-DD', songIds: [], archived: bool}
+  prefs: { dark: false, fontSize: 21, delay: 5, keepAwake: true },
+});
+let data = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return defaults();
+    const d = JSON.parse(raw);
+    const base = defaults();
+    return { ...base, ...d, prefs: { ...base.prefs, ...(d.prefs || {}) } };
+  } catch (e) { return defaults(); }
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+  catch (e) { alert('Kaydedilemedi: depolama dolu olabilir.'); }
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const songById = (id) => data.songs.find((s) => s.id === id);
+const currentNight = () => data.nights.find((n) => !n.archived) || null;
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
+function usageCounts() {
+  const m = new Map();
+  for (const n of data.nights) for (const id of new Set(n.songIds)) m.set(id, (m.get(id) || 0) + 1);
+  return m;
+}
+function songSettings(s) {
+  const st = s.settings || (s.settings = {});
+  if (!T.parseKey(st.key)) st.key = s.key;
+  if (typeof st.capo !== 'number') st.capo = T.defaultCapo(st.key);
+  if (!T.capoOptions(st.key).some((o) => o.capo === st.capo)) st.capo = T.defaultCapo(st.key);
+  if (typeof st.speed !== 'number') st.speed = 1;
+  return st;
+}
+
+/* ---------- Yardımcılar ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDur = (sec) => { if (!sec) return '—'; const m = Math.floor(sec / 60), s = Math.round(sec % 60); return m + ':' + String(s).padStart(2, '0'); };
+function parseDur(str) {
+  str = String(str || '').trim();
+  if (!str) return 0;
+  const m = /^(\d{1,2})[:.,](\d{1,2})$/.exec(str);
+  if (m) return +m[1] * 60 + +m[2];
+  if (/^\d+$/.test(str)) { const n = +str; return n < 15 ? n * 60 : n; }
+  return NaN;
+}
+const fmtDate = (iso, opts = { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }) =>
+  new Intl.DateTimeFormat('tr-TR', opts).format(new Date(iso + 'T12:00:00'));
+const collator = new Intl.Collator('tr', { sensitivity: 'base' });
+const sortSongs = (arr) => arr.slice().sort((a, b) => collator.compare(a.title, b.title) || collator.compare(a.artist, b.artist));
+const norm = (s) => (s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+const fmtKeyHTML = (k) => esc(k).replace(/#/g, '<span class="acc">♯</span>').replace(/(?<=[A-G])b/g, '<span class="acc">♭</span>');
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>',
+  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  grip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+};
+
+/* ---------- Ekran açık tutma ---------- */
+const Wake = {
+  lock: null, video: null, mode: '',
+  async enable() {
+    if (!data.prefs.keepAwake || document.visibilityState !== 'visible') return;
+    if (this.lock) return;
+    if ('wakeLock' in navigator) {
+      try {
+        this.lock = await navigator.wakeLock.request('screen');
+        this.mode = 'wakelock';
+        this.lock.addEventListener('release', () => { this.lock = null; });
+        return;
+      } catch (e) { /* video yöntemine geç */ }
+    }
+    if (!this.video) {
+      const v = document.createElement('video');
+      v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.muted = true; v.loop = true;
+      v.src = 'nosleep.mp4'; v.className = 'nosleep';
+      document.body.appendChild(v); this.video = v;
+    }
+    this.video.play().then(() => { this.mode = 'video'; }).catch(() => {});
+  },
+  disable() {
+    if (this.lock) { this.lock.release().catch(() => {}); this.lock = null; }
+    if (this.video) this.video.pause();
+    this.mode = '';
+  },
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Wake.enable(); });
+document.addEventListener('pointerdown', () => { if (data.prefs.keepAwake && !Wake.lock && !(Wake.video && !Wake.video.paused)) Wake.enable(); }, true);
+
+/* ---------- Durum / yönlendirme ---------- */
+const ui = {
+  view: 'library', songId: null, from: 'library', query: '', pickerOpen: false, pickerQuery: '',
+  keyPanel: false, openNight: null, editId: null,
+};
+
+function applyTheme() {
+  document.documentElement.classList.toggle('dark', !!data.prefs.dark);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = data.prefs.dark ? '#1c1819' : '#f6f2ee';
+}
+
+function go(view, extra = {}) {
+  Scroller.stop();
+  Object.assign(ui, { view }, extra);
+  render();
+  const v = $('#view'); if (v) v.scrollTop = 0;
+}
+
+function render() {
+  applyTheme();
+  const tabFor = { library: 'library', song: ui.from, edit: ui.from === 'library' ? 'library' : ui.from, night: 'night', history: 'history', settings: 'settings' }[ui.view];
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tabFor));
+  document.body.dataset.view = ui.view;
+  const v = $('#view');
+  v.innerHTML = ({ library: viewLibrary, song: viewSong, edit: viewEdit, night: viewNight, history: viewHistory, settings: viewSettings }[ui.view])();
+  if (ui.view === 'night') bindDrag();
+  if (ui.view === 'song') bindSong();
+}
+
+/* ---------- Şarkılar ---------- */
+function viewLibrary() {
+  const counts = usageCounts();
+  const q = norm(ui.query);
+  const list = sortSongs(data.songs).filter((s) => !q || norm(s.title + ' ' + s.artist).includes(q));
+  const night = currentNight();
+  const inNight = new Set(night ? night.songIds : []);
+  const rows = list.map((s) => `
+    <li class="row song-row" data-act="open" data-id="${s.id}">
+      <div class="cell-main"><div class="title">${esc(s.title)}</div><div class="sub">${esc(s.artist || '—')}</div></div>
+      <div class="cell key">${fmtKeyHTML(s.key)}</div>
+      <div class="cell dur">${fmtDur(s.duration)}</div>
+      <div class="cell use">${counts.get(s.id) ? counts.get(s.id) + ' gece' : ''}</div>
+      <div class="cell mark">${inNight.has(s.id) ? '<span class="tag">Bu gece</span>' : ''}</div>
+    </li>`).join('');
+  return `
+  <section class="page">
+    <div class="page-head">
+      <div><h1>Şarkılar</h1><div class="meta">${data.songs.length} şarkı</div></div>
+      <button class="btn primary" data-act="new">${ICON.plus}<span>Şarkı ekle</span></button>
+    </div>
+    <div class="toolbar">
+      <input class="search" type="search" placeholder="Şarkı veya sanatçı ara" value="${esc(ui.query)}" data-input="query" autocomplete="off" autocorrect="off">
+    </div>
+    ${data.songs.length ? `
+    <div class="list-head song-cols"><div>Şarkı</div><div>Ton</div><div>Süre</div><div>Kullanım</div><div></div></div>
+    <ul class="list" id="results">${rows || '<li class="empty-note">Aramaya uyan şarkı yok.</li>'}</ul>` : `
+    <div class="empty">
+      <p>Repertuvar henüz boş.</p>
+      <p class="muted">Bir akor sitesinden şarkıyı kopyalayıp “Şarkı ekle” ile yapıştırabilirsin. Akorlar sözün üstündeki satırda kalır.</p>
+    </div>`}
+  </section>`;
+}
+
+/* ---------- Şarkı düzenleme ---------- */
+function viewEdit() {
+  const s = ui.editId ? songById(ui.editId) : null;
+  const keys = T.allKeys();
+  const opt = (k) => `<option value="${k}" ${s && s.key === k ? 'selected' : ''}>${k.replace('#', '♯').replace(/(?<=[A-G])b/, '♭')}</option>`;
+  return `
+  <section class="page">
+    <div class="page-head">
+      <div><button class="link" data-act="edit-cancel">${ICON.back}<span>Vazgeç</span></button><h1>${s ? 'Şarkıyı düzenle' : 'Yeni şarkı'}</h1></div>
+      <div class="actions">
+        ${s ? '<button class="btn quiet danger" data-act="delete">Sil</button>' : ''}
+        <button class="btn primary" data-act="save">Kaydet</button>
+      </div>
+    </div>
+    <form class="form" id="songform" autocomplete="off" onsubmit="return false">
+      <div class="fields">
+        <label class="f f-title"><span>Şarkı adı</span><input name="title" value="${esc(s?.title)}" required></label>
+        <label class="f f-artist"><span>Sanatçı</span><input name="artist" value="${esc(s?.artist)}"></label>
+        <label class="f f-key"><span>Orijinal ton</span>
+          <select name="key"><option value="">Akorlardan bul</option>
+            <optgroup label="Majör">${keys.slice(0, 12).map(opt).join('')}</optgroup>
+            <optgroup label="Minör">${keys.slice(12).map(opt).join('')}</optgroup>
+          </select></label>
+        <label class="f f-dur"><span>Süre (dk:sn)</span><input name="duration" inputmode="numeric" placeholder="3:45" value="${s?.duration ? fmtDur(s.duration) : ''}"></label>
+      </div>
+      <label class="f f-lyrics"><span>Sözler ve akorlar</span>
+        <textarea name="lyrics" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Am          G&#10;Sözün üstündeki satıra akorları yaz&#10;F             E&#10;ya da akor sitesinden olduğu gibi yapıştır">${esc(s?.lyrics)}</textarea></label>
+      <p class="hint">Akorları sözün üstündeki satırda, sitede göründüğü hizada bırak. [Nakarat] veya “Giriş:” gibi satırlar bölüm başlığı olarak görünür.</p>
+    </form>
+  </section>`;
+}
+
+function saveSong() {
+  const f = $('#songform');
+  const fd = Object.fromEntries(new FormData(f).entries());
+  const title = fd.title.trim();
+  if (!title) { alert('Şarkı adı gerekli.'); return; }
+  const duration = parseDur(fd.duration);
+  if (Number.isNaN(duration)) { alert('Süreyi 3:45 biçiminde yaz.'); return; }
+  let key = fd.key || T.guessKey(fd.lyrics);
+  if (!key) { alert('Orijinal tonu seç (akorlardan bulunamadı).'); return; }
+  let s = ui.editId ? songById(ui.editId) : null;
+  if (!s) { s = { id: uid(), created: Date.now() }; data.songs.push(s); }
+  if (s.key && s.key !== key) s.settings = null; // ton değişti: ayarları sıfırla
+  Object.assign(s, { title, artist: fd.artist.trim(), key, duration, lyrics: fd.lyrics, updated: Date.now() });
+  songSettings(s);
+  save();
+  go('song', { songId: s.id, from: ui.from === 'song' ? 'library' : ui.from });
+}
+
+/* ---------- Şarkı görünümü ---------- */
+function chordMapper(s) {
+  const st = songSettings(s);
+  const orig = T.parseKey(s.key), target = T.parseKey(st.key);
+  const shapeRoot = T.mod(target.root - st.capo);
+  const shift = T.mod(target.root - orig.root - st.capo);
+  const flats = T.usesFlats(shapeRoot, target.minor);
+  if (shift === 0) return (c) => c;
+  return (c) => T.transposeChord(c, shift, flats);
+}
+function prettyChord(c) {
+  return esc(c).replace(/(?<=^|\/|\()([A-G])#/g, '$1<span class="acc">♯</span>').replace(/(?<=^|\/|\()([A-G])b/g, '$1<span class="acc">♭</span>');
+}
+
+function renderSheet(s) {
+  const map = chordMapper(s);
+  const chordHTML = (t) => (t.chord ? `<b class="c">${prettyChord(map(t.text))}</b>` : `<i class="d">${esc(t.text)}</i>`);
+  const blocks = T.parseSheet(s.lyrics);
+  if (!blocks.length) return '<p class="muted">Bu şarkıya henüz söz eklenmemiş.</p>';
+  return blocks.map((b) => {
+    if (b.type === 'empty') return '<div class="gap"></div>';
+    if (b.type === 'label') return `<div class="label">${esc(b.text)}</div>`;
+    if (b.type === 'lyric') return `<div class="ly">${esc(b.text)}</div>`;
+    if (b.type === 'chords') {
+      let col = 0, html = '';
+      for (const t of b.tokens) {
+        const gap = Math.max(col ? 1 : 0, t.pos - col);
+        html += ' '.repeat(gap) + chordHTML(t);
+        col += gap + (t.chord ? map(t.text).length : t.text.length);
+      }
+      return `<div class="crow">${html}</div>`;
+    }
+    // akor + söz çifti: sözü akor konumlarından böl
+    const L = b.lyric, toks = b.tokens;
+    const segs = [];
+    if (toks[0].pos > 0) segs.push({ tok: null, text: L.slice(0, toks[0].pos) });
+    toks.forEach((t, i) => segs.push({ tok: t, text: L.slice(t.pos, i + 1 < toks.length ? toks[i + 1].pos : undefined) }));
+    let html = '';
+    for (const sg of segs) {
+      const pieces = sg.text.match(/\S+\s*|\s+/g) || [''];
+      pieces.forEach((p, i) => {
+        const c = i === 0 && sg.tok ? chordHTML(sg.tok) : '';
+        html += `<span class="w${c ? ' has' : ''}"><span class="cc">${c || '&nbsp;'}</span><span class="t">${p ? esc(p) : '&nbsp;'}</span></span>`;
+      });
+    }
+    return `<div class="pair">${html}</div>`;
+  }).join('');
+}
+
+function nightContext() {
+  if (ui.from !== 'night' && ui.from !== 'history') return null;
+  const n = ui.from === 'night' ? currentNight() : data.nights.find((x) => x.id === ui.openNight);
+  if (!n) return null;
+  const ids = n.songIds.filter((id) => songById(id));
+  const i = ids.indexOf(ui.songId);
+  if (i < 0) return null;
+  return { ids, i, prev: ids[i - 1] && songById(ids[i - 1]), next: ids[i + 1] && songById(ids[i + 1]) };
+}
+
+function viewSong() {
+  const s = songById(ui.songId);
+  if (!s) { ui.view = 'library'; return viewLibrary(); }
+  const st = songSettings(s);
+  const target = T.parseKey(st.key);
+  const orig = T.parseKey(s.key);
+  const opts = T.capoOptions(st.key);
+  const cur = opts.find((o) => o.capo === st.capo) || opts[0];
+  const ctx = nightContext();
+  const backLabel = { library: 'Şarkılar', night: 'Bu gece', history: 'Geçmiş' }[ui.from] || 'Şarkılar';
+  const keyBtns = Array.from({ length: 12 }, (_, r) => {
+    const k = T.keyName(r, target.minor);
+    const easy = T.isEasy(r, target.minor);
+    const notes = [r === orig.root ? 'orijinal' : '', easy ? 'kolay' : ''].filter(Boolean).join(' · ');
+    return `<button class="keyb${k === st.key ? ' on' : ''}${easy ? ' easy' : ''}" data-act="set-key" data-key="${k}">
+      <span class="kn">${fmtKeyHTML(k)}</span><span class="kt">${notes || '&nbsp;'}</span></button>`;
+  }).join('');
+  const shiftSemis = T.mod(target.root - orig.root);
+  const shiftLabel = shiftSemis === 0 ? 'orijinal ton' : (shiftSemis <= 6 ? `+${shiftSemis}` : `−${12 - shiftSemis}`) + ' yarım ses';
+  return `
+  <section class="songview">
+    <div class="song-head">
+      <button class="link" data-act="back">${ICON.back}<span>${backLabel}</span></button>
+      <div class="song-title">
+        <h1>${esc(s.title)}</h1>
+        <div class="meta">${esc(s.artist || '')}${s.artist ? ' · ' : ''}Orijinal ${fmtKeyHTML(s.key)} · ${fmtDur(s.duration)}</div>
+      </div>
+      <button class="btn quiet" data-act="edit">Düzenle</button>
+    </div>
+    <div class="controls">
+      <div class="ctl ctl-key">
+        <span class="ctl-label">Ton</span>
+        <button class="btn sel${ui.keyPanel ? ' open' : ''}" data-act="key-panel"><b>${fmtKeyHTML(st.key)}</b><span class="small">${shiftLabel}</span></button>
+      </div>
+      <div class="ctl ctl-capo">
+        <span class="ctl-label">Kapo</span>
+        <div class="chips">${opts.map((o) => `<button class="chip${o.capo === cur.capo ? ' on' : ''}" data-act="set-capo" data-capo="${o.capo}">${o.capo ? 'Kapo ' + o.capo : 'Kapo yok'}<span class="small">${fmtKeyHTML(o.shape)} şekli</span></button>`).join('')}</div>
+      </div>
+      <div class="ctl ctl-size">
+        <span class="ctl-label">Yazı</span>
+        <div class="seg"><button data-act="font" data-d="-1" aria-label="Küçült">A−</button><span class="val">${data.prefs.fontSize}</span><button data-act="font" data-d="1" aria-label="Büyüt">A+</button></div>
+      </div>
+      <div class="ctl ctl-scroll">
+        <span class="ctl-label">Kaydırma</span>
+        <div class="seg">
+          <button class="playbtn" data-act="scroll" id="playbtn">${ICON.play}<span>Başlat</span></button>
+          <button data-act="speed" data-d="-1" aria-label="Yavaşlat">−</button><span class="val" id="speedval">%${Math.round(st.speed * 100)}</span><button data-act="speed" data-d="1" aria-label="Hızlandır">+</button>
+        </div>
+      </div>
+    </div>
+    ${ui.keyPanel ? `<div class="keypanel"><div class="keygrid">${keyBtns}</div><p class="hint">“kolay”: kaposuz, açık akorlarla çalınır. Ton seçince en uygun kapo kendiliğinden gelir; altından başka kapoyu seçebilirsin.</p></div>` : ''}
+    <div class="capo-line">${cur.capo ? `Kapo <b>${cur.capo}</b>. perdeye, <b>${fmtKeyHTML(cur.shape)}</b> tonundaki şekillerle çal. Duyulan ton ${fmtKeyHTML(st.key)}.` : `Kaposuz, ${fmtKeyHTML(st.key)} tonundaki akorlarla çal.`}</div>
+    <div class="sheet-scroll" id="sheet">
+      <div class="sheet" style="--fs:${data.prefs.fontSize}px">${renderSheet(s)}</div>
+      ${ctx ? `<div class="sheet-end">
+        ${ctx.prev ? `<button class="link" data-act="goto" data-id="${ctx.prev.id}">${ICON.back}<span>${esc(ctx.prev.title)}</span></button>` : '<span></span>'}
+        <span class="muted">${ctx.i + 1} / ${ctx.ids.length}</span>
+        ${ctx.next ? `<button class="link right" data-act="goto" data-id="${ctx.next.id}"><span>Sıradaki: ${esc(ctx.next.title)}</span>${ICON.next}</button>` : '<span></span>'}
+      </div>` : '<div class="sheet-end"></div>'}
+    </div>
+    <div class="countdown" id="countdown" hidden></div>
+  </section>`;
+}
+
+function bindSong() {}
+
+/* ---------- Otomatik kaydırma ---------- */
+const Scroller = {
+  running: false, waiting: false, raf: 0, timer: 0, acc: 0, last: 0,
+  toggle() { (this.running || this.waiting) ? this.stop() : this.start(); },
+  start() {
+    const el = $('#sheet'); if (!el) return;
+    if (el.scrollHeight - el.clientHeight < 4) return;
+    let left = data.prefs.delay;
+    this.waiting = true; this.updateBtn();
+    const tick = () => {
+      if (!this.waiting) return;
+      const cd = $('#countdown'); if (!cd) { this.stop(); return; }
+      if (left <= 0) {
+        cd.hidden = true; this.waiting = false; this.running = true;
+        this.acc = el.scrollTop; this.last = 0; this.updateBtn();
+        this.raf = requestAnimationFrame((t) => this.loop(t));
+        return;
+      }
+      cd.hidden = false; cd.textContent = left; left--;
+      this.timer = setTimeout(tick, 1000);
+    };
+    tick();
+  },
+  loop(ts) {
+    const el = $('#sheet'); if (!el || !this.running) return;
+    if (!this.last) this.last = ts;
+    const dt = Math.min(0.1, (ts - this.last) / 1000); this.last = ts;
+    const max = el.scrollHeight - el.clientHeight;
+    if (Math.abs(el.scrollTop - this.acc) > 3) this.acc = el.scrollTop; // elle kaydırıldıysa oradan sürdür
+    const s = songById(ui.songId);
+    const dur = (s && s.duration) || 180;
+    const speed = s ? songSettings(s).speed : 1;
+    this.acc = Math.min(max, this.acc + (max / dur) * speed * dt);
+    el.scrollTop = this.acc;
+    if (this.acc >= max - 0.5) { this.stop(); return; }
+    this.raf = requestAnimationFrame((t) => this.loop(t));
+  },
+  stop() {
+    this.running = false; this.waiting = false;
+    cancelAnimationFrame(this.raf); clearTimeout(this.timer);
+    const cd = $('#countdown'); if (cd) cd.hidden = true;
+    this.updateBtn();
+  },
+  updateBtn() {
+    const b = $('#playbtn'); if (!b) return;
+    const on = this.running || this.waiting;
+    b.classList.toggle('on', on);
+    b.innerHTML = on ? `${ICON.pause}<span>Durdur</span>` : `${ICON.play}<span>Başlat</span>`;
+  },
+};
+
+/* ---------- Bu gece ---------- */
+function viewNight() {
+  const n = currentNight();
+  if (!n) {
+    return `
+    <section class="page">
+      <div class="page-head"><div><h1>Bu gece</h1><div class="meta">${fmtDate(todayISO())}</div></div>
+        <button class="btn primary" data-act="night-new">Bu geceyi başlat</button></div>
+      <div class="empty"><p>Bu gece için liste yok.</p><p class="muted">Başlatınca şarkıları ekler, sırayı sürükleyerek değiştirirsin. Önceki geceler Geçmiş’te saklanır.</p></div>
+    </section>`;
+  }
+  const songs = n.songIds.map(songById).filter(Boolean);
+  const total = songs.reduce((a, s) => a + (s.duration || 0), 0);
+  const old = n.date !== todayISO();
+  const rows = songs.map((s, i) => `
+    <li class="row night-row" data-id="${s.id}">
+      <div class="grip" aria-label="Sürükle">${ICON.grip}</div>
+      <div class="num">${i + 1}</div>
+      <div class="cell-main" data-act="open" data-id="${s.id}"><div class="title">${esc(s.title)}</div><div class="sub">${esc(s.artist || '—')}</div></div>
+      <div class="cell key"><span>${fmtKeyHTML(songSettings(s).key)}</span>${songSettings(s).capo ? `<span class="small">kapo ${songSettings(s).capo}</span>` : ''}</div>
+      <div class="cell dur">${fmtDur(s.duration)}</div>
+      <button class="icon-btn" data-act="night-remove" data-id="${s.id}" aria-label="Listeden çıkar">${ICON.x}</button>
+    </li>`).join('');
+  return `
+  <section class="page">
+    <div class="page-head">
+      <div><h1>Bu gece</h1><div class="meta">${fmtDate(n.date)} · ${songs.length} şarkı · toplam ${fmtDur(total)}</div></div>
+      <div class="actions">
+        <button class="btn quiet" data-act="night-new">Yeni gece başlat</button>
+        <button class="btn primary${ui.pickerOpen ? ' on' : ''}" data-act="picker">${ui.pickerOpen ? ICON.check + '<span>Bitti</span>' : ICON.plus + '<span>Şarkı ekle</span>'}</button>
+      </div>
+    </div>
+    ${old ? `<div class="notice">Bu liste ${fmtDate(n.date, { day: 'numeric', month: 'long' })} tarihli. Bu gece için baştan kurmak istersen “Yeni gece başlat”a dokun; bu liste Geçmiş’e taşınır.</div>` : ''}
+    <div class="night-layout${ui.pickerOpen ? ' with-picker' : ''}">
+      <div class="night-list">
+        ${songs.length ? `<ul class="list" id="nightlist">${rows}</ul><p class="hint">Sırayı değiştirmek için soldaki çizgilerden tutup sürükle.</p>` :
+          `<div class="empty"><p>Liste boş.</p><p class="muted">“Şarkı ekle” ile repertuvardan seç.</p></div>`}
+      </div>
+      ${ui.pickerOpen ? viewPicker(n) : ''}
+    </div>
+  </section>`;
+}
+
+function viewPicker(n) {
+  const counts = usageCounts();
+  const inList = new Set(n.songIds);
+  const q = norm(ui.pickerQuery);
+  const match = (s) => !q || norm(s.title + ' ' + s.artist).includes(q);
+  const suggested = data.songs.filter((s) => counts.get(s.id) && match(s))
+    .sort((a, b) => counts.get(b.id) - counts.get(a.id) || collator.compare(a.title, b.title)).slice(0, 8);
+  const item = (s) => `
+    <li class="row pick-row${inList.has(s.id) ? ' in' : ''}" data-act="night-toggle" data-id="${s.id}">
+      <div class="cell-main"><div class="title">${esc(s.title)}</div><div class="sub">${esc(s.artist || '—')}</div></div>
+      <div class="cell use">${counts.get(s.id) ? counts.get(s.id) + ' gece' : ''}</div>
+      <div class="pick-mark">${inList.has(s.id) ? ICON.check : ICON.plus}</div>
+    </li>`;
+  const all = sortSongs(data.songs).filter(match);
+  return `
+  <aside class="picker">
+    <input class="search" type="search" placeholder="Ara" value="${esc(ui.pickerQuery)}" data-input="pickerQuery" autocomplete="off" autocorrect="off">
+    <div id="pickbody">${suggested.length ? `<h2 class="sec">Önerilen <span class="muted">en sık çalınanlar</span></h2><ul class="list compact">${suggested.map(item).join('')}</ul>` : ''}
+    <h2 class="sec">Bütün şarkılar</h2>
+    <ul class="list compact">${all.map(item).join('') || '<li class="empty-note">Şarkı yok.</li>'}</ul></div>
+  </aside>`;
+}
+
+function newNight() {
+  const n = currentNight();
+  if (n) {
+    if (!n.songIds.length) { n.date = todayISO(); save(); render(); return; }
+    if (!confirm('Bu liste Geçmiş’e taşınacak ve bu gece için boş bir liste açılacak. Devam edilsin mi?')) return;
+    n.archived = true;
+  }
+  data.nights.push({ id: uid(), date: todayISO(), songIds: [], archived: false });
+  ui.pickerOpen = true;
+  save(); render();
+}
+
+/* Sürükleyerek sıralama (dokunmatik + fare) */
+function bindDrag() {
+  const list = $('#nightlist'); if (!list) return;
+  list.querySelectorAll('.grip').forEach((g) => {
+    g.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const row = g.closest('.row');
+      g.setPointerCapture(e.pointerId);
+      let startY = e.clientY;
+      row.classList.add('dragging');
+      const move = (ev) => {
+        let dy = ev.clientY - startY;
+        const prev = row.previousElementSibling, next = row.nextElementSibling;
+        if (prev && dy < -prev.offsetHeight / 2) { list.insertBefore(row, prev); startY -= prev.offsetHeight; dy = ev.clientY - startY; }
+        else if (next && dy > next.offsetHeight / 2) { list.insertBefore(next, row); startY += next.offsetHeight; dy = ev.clientY - startY; }
+        row.style.transform = `translateY(${dy}px)`;
+      };
+      const up = () => {
+        g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        row.classList.remove('dragging'); row.style.transform = '';
+        const n = currentNight();
+        n.songIds = [...list.querySelectorAll('.row')].map((r) => r.dataset.id);
+        save(); render();
+      };
+      g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    });
+  });
+}
+
+/* ---------- Geçmiş ---------- */
+function viewHistory() {
+  const past = data.nights.filter((n) => n.archived).reverse().sort((a, b) => b.date.localeCompare(a.date));
+  const counts = usageCounts();
+  const top = data.songs.filter((s) => counts.get(s.id)).sort((a, b) => counts.get(b.id) - counts.get(a.id) || collator.compare(a.title, b.title)).slice(0, 10);
+  const nights = past.map((n) => {
+    const songs = n.songIds.map(songById).filter(Boolean);
+    const open = ui.openNight === n.id;
+    return `
+    <li class="night-item${open ? ' open' : ''}">
+      <button class="row night-sum" data-act="toggle-night" data-id="${n.id}">
+        <div class="cell-main"><div class="title">${fmtDate(n.date)}</div><div class="sub">${songs.slice(0, 4).map((s) => esc(s.title)).join(', ')}${songs.length > 4 ? '…' : ''}</div></div>
+        <div class="cell">${songs.length} şarkı</div>
+      </button>
+      ${open ? `<ol class="sublist">${songs.map((s) => `<li data-act="open-hist" data-night="${n.id}" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${esc(s.artist || '')}</span></li>`).join('')}</ol>` : ''}
+    </li>`;
+  }).join('');
+  return `
+  <section class="page">
+    <div class="page-head"><div><h1>Geçmiş geceler</h1><div class="meta">${past.length} gece</div></div></div>
+    <div class="two-col">
+      <div>
+        ${past.length ? `<ul class="list">${nights}</ul>` : '<div class="empty"><p>Henüz geçmiş gece yok.</p><p class="muted">“Yeni gece başlat” dediğinde önceki liste buraya gelir.</p></div>'}
+      </div>
+      <aside>
+        <h2 class="sec">En sık çalınanlar</h2>
+        ${top.length ? `<ol class="toplist">${top.map((s) => `<li data-act="open" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${counts.get(s.id)} gece</span></li>`).join('')}</ol>` : '<p class="muted">Gece listeleri oluştukça burada görünür.</p>'}
+      </aside>
+    </div>
+  </section>`;
+}
+
+/* ---------- Ayarlar ---------- */
+function viewSettings() {
+  const p = data.prefs;
+  const wake = !p.keepAwake ? 'Kapalı' : Wake.mode === 'wakelock' ? 'Açık (sistem kilidi)' : Wake.mode === 'video' ? 'Açık (yedek yöntem)' : 'Açık, ilk dokunuşta devreye girer';
+  return `
+  <section class="page">
+    <div class="page-head"><div><h1>Ayarlar</h1><div class="meta">Sürüm ${APP_VERSION}</div></div></div>
+    <ul class="list settings">
+      <li class="row"><div class="cell-main"><div class="title">Karanlık mod</div><div class="sub">Sahnede göz almayan koyu görünüm</div></div>
+        <button class="switch${p.dark ? ' on' : ''}" data-act="pref-toggle" data-k="dark" aria-pressed="${p.dark}"><span></span></button></li>
+      <li class="row"><div class="cell-main"><div class="title">Ekran kararmasın</div><div class="sub">${wake}</div></div>
+        <button class="switch${p.keepAwake ? ' on' : ''}" data-act="pref-toggle" data-k="keepAwake" aria-pressed="${p.keepAwake}"><span></span></button></li>
+      <li class="row"><div class="cell-main"><div class="title">Yazı boyu</div><div class="sub">Şarkı ekranındaki A− / A+ ile de değişir</div></div>
+        <div class="seg"><button data-act="font" data-d="-1">A−</button><span class="val">${p.fontSize}</span><button data-act="font" data-d="1">A+</button></div></li>
+      <li class="row"><div class="cell-main"><div class="title">Kaydırma öncesi bekleme</div><div class="sub">Başlat’a dokunduktan sonra geri sayım</div></div>
+        <div class="seg"><button data-act="delay" data-d="-1">−</button><span class="val">${p.delay} sn</span><button data-act="delay" data-d="1">+</button></div></li>
+    </ul>
+    <p class="hint">Bütün veriler yalnızca bu iPad’de saklanır. ${data.songs.length} şarkı, ${data.nights.length} gece kayıtlı.</p>
+  </section>`;
+}
+
+/* ---------- Olaylar ---------- */
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const a = t.dataset.act, id = t.dataset.id;
+  const s = ui.songId ? songById(ui.songId) : null;
+  switch (a) {
+    case 'tab': go(t.dataset.tab, { keyPanel: false }); break;
+    case 'new': go('edit', { editId: null, from: 'library' }); setTimeout(() => $('#songform [name=title]')?.focus(), 50); break;
+    case 'open': go('song', { songId: id, from: ui.view === 'night' ? 'night' : 'library', keyPanel: false }); break;
+    case 'open-hist': go('song', { songId: id, from: 'history', openNight: t.dataset.night, keyPanel: false }); break;
+    case 'goto': go('song', { songId: id, keyPanel: false }); break;
+    case 'back': go(ui.from || 'library', { keyPanel: false }); break;
+    case 'edit': go('edit', { editId: ui.songId }); break;
+    case 'edit-cancel': ui.editId && songById(ui.editId) ? go('song', { songId: ui.editId }) : go('library'); break;
+    case 'save': saveSong(); break;
+    case 'delete':
+      if (confirm('Bu şarkı silinsin mi? Gece listelerinden de çıkar.')) {
+        data.songs = data.songs.filter((x) => x.id !== ui.editId);
+        data.nights.forEach((n) => { n.songIds = n.songIds.filter((x) => x !== ui.editId); });
+        save(); go('library');
+      }
+      break;
+    case 'key-panel': ui.keyPanel = !ui.keyPanel; rerenderSong(); break;
+    case 'set-key': { const st = songSettings(s); st.key = t.dataset.key; st.capo = T.defaultCapo(st.key); save(); rerenderSong(); break; }
+    case 'set-capo': { songSettings(s).capo = +t.dataset.capo; save(); rerenderSong(); break; }
+    case 'font': data.prefs.fontSize = Math.max(14, Math.min(40, data.prefs.fontSize + +t.dataset.d)); save(); ui.view === 'song' ? rerenderSong() : render(); break;
+    case 'speed': { const st = songSettings(s); st.speed = Math.max(0.3, Math.min(3, Math.round((st.speed + 0.05 * +t.dataset.d) * 100) / 100)); save(); $('#speedval').textContent = '%' + Math.round(st.speed * 100); break; }
+    case 'scroll': Scroller.toggle(); break;
+    case 'delay': data.prefs.delay = Math.max(0, Math.min(15, data.prefs.delay + +t.dataset.d)); save(); render(); break;
+    case 'pref-toggle': data.prefs[t.dataset.k] = !data.prefs[t.dataset.k]; save(); if (t.dataset.k === 'keepAwake') { data.prefs.keepAwake ? Wake.enable().then(render) : Wake.disable(); } render(); break;
+    case 'night-new': newNight(); break;
+    case 'picker': ui.pickerOpen = !ui.pickerOpen; render(); break;
+    case 'night-toggle': {
+      const n = currentNight(); if (!n) break;
+      n.songIds = n.songIds.includes(id) ? n.songIds.filter((x) => x !== id) : [...n.songIds, id];
+      save(); render(); break;
+    }
+    case 'night-remove': { const n = currentNight(); n.songIds = n.songIds.filter((x) => x !== id); save(); render(); break; }
+    case 'toggle-night': ui.openNight = ui.openNight === id ? null : id; render(); break;
+  }
+});
+
+// Şarkı ekranını kaydırma konumunu koruyarak yeniden çiz
+function rerenderSong() {
+  const el = $('#sheet');
+  const ratio = el && el.scrollHeight > el.clientHeight ? el.scrollTop / (el.scrollHeight - el.clientHeight) : 0;
+  const wasRunning = Scroller.running;
+  render();
+  const el2 = $('#sheet');
+  if (el2) { el2.scrollTop = ratio * (el2.scrollHeight - el2.clientHeight); Scroller.acc = el2.scrollTop; }
+  if (wasRunning || Scroller.waiting) Scroller.updateBtn();
+}
+
+document.addEventListener('input', (e) => {
+  const k = e.target.dataset.input;
+  if (!k) return;
+  ui[k] = e.target.value;
+  // yalnız sonuçları yenile; arama kutusu yerinde kalsın (klavye kapanmasın)
+  const tmp = document.createElement('div');
+  if (k === 'query') {
+    tmp.innerHTML = viewLibrary();
+    const r = tmp.querySelector('#results'), cur = $('#results');
+    if (r && cur) cur.innerHTML = r.innerHTML;
+  } else if (k === 'pickerQuery') {
+    const n = currentNight(); if (!n) return;
+    tmp.innerHTML = viewPicker(n);
+    $('#pickbody').innerHTML = tmp.querySelector('#pickbody').innerHTML;
+  }
+});
+
+/* ---------- Başlat ---------- */
+render();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

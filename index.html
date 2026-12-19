@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Repertuvar">
+<meta name="theme-color" content="#f6f2ee">
+<meta name="format-detection" content="telephone=no">
+<title>Repertuvar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=0.1.0">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">Repertuvar</div>
+    <nav class="tabs" id="tabs">
+      <button data-act="tab" data-tab="library">Şarkılar</button>
+      <button data-act="tab" data-tab="night">Bu gece</button>
+      <button data-act="tab" data-tab="history">Geçmiş</button>
+      <button data-act="tab" data-tab="settings">Ayarlar</button>
+    </nav>
+  </header>
+  <main id="view"></main>
+</div>
+<script src="theory.js?v=0.1.0"></script>
+<script src="app.js?v=0.1.0"></script>
+</body>
+</html>
