@@ -30,14 +30,14 @@ const Theory = (() => {
   const isEasy = (root, minor) => (minor ? EASY_MINOR : EASY_MAJOR).has(mod(root));
   const allKeys = () => [...MAJOR_NAMES, ...MINOR_NAMES];
 
-  // Kapo seçenekleri: her zaman "kapo yok" + kolay şekle düşen kapolar (1–7)
+  // Kapo seçenekleri: 0–11 arası bütün kapolar; kolay şekle düşenler işaretli
   function capoOptions(targetKey) {
     const k = parseKey(targetKey);
     if (!k) return [{ capo: 0, shape: targetKey, easy: false }];
     const out = [{ capo: 0, shape: keyName(k.root, k.minor), easy: isEasy(k.root, k.minor) }];
-    for (let c = 1; c <= 7; c++) {
+    for (let c = 1; c <= 11; c++) {
       const r = mod(k.root - c);
-      if (isEasy(r, k.minor)) out.push({ capo: c, shape: keyName(r, k.minor), easy: true });
+      out.push({ capo: c, shape: keyName(r, k.minor), easy: isEasy(r, k.minor) });
     }
     return out;
   }

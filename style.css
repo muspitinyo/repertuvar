@@ -179,7 +179,7 @@ h1 { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
 .btn.sel { height: 44px; gap: 10px; padding: 0 14px; }
 .btn.sel b { font-size: 18px; color: var(--accent); }
 .btn.sel.open { border-color: var(--accent); }
-.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chips { position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); white-space: nowrap; font-size: 14px; font-weight: 550; line-height: 1.15; flex: none; }
 .chip .small { font-size: 11.5px; }
@@ -241,3 +241,28 @@ h1 { font-size: 26px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
 label.btn { cursor: pointer; }
 .sub-actions { padding: 4px 0 16px 24px; border-bottom: 1px solid var(--line); }
 .night-item.open .sublist { border-bottom: 0; padding-bottom: 4px; }
+
+/* Kapo: kolay şekiller */
+.chip.easy { border-bottom: 3px solid var(--accent); }
+.chip.easy .small { color: var(--accent); }
+
+/* Akor şeması */
+.sheet .c[data-act] { cursor: pointer; border-radius: 4px; }
+.sheet .c[data-act]:active { background: var(--accent-soft); }
+.chordpop { position: fixed; z-index: 20; width: min(420px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 10px 30px rgba(40, 20, 24, .18); padding: 10px 14px 12px; font-size: 14px; }
+.cp-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.cp-head b { font-size: 22px; color: var(--chord); }
+.cp-head .icon-btn { margin-right: -8px; }
+.cp-body { display: flex; gap: 12px; align-items: flex-start; padding-top: 8px; }
+.cp-body ul { margin: 4px 0 0; padding-left: 16px; line-height: 1.4; }
+.cp-body li { margin-bottom: 4px; }
+.cp-foot { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; }
+.chord-svg { flex: none; width: 150px; height: 184px; }
+.chord-svg .fret { stroke: var(--line-strong); stroke-width: 1.2; }
+.chord-svg .str { stroke: var(--muted); stroke-width: 1.2; }
+.chord-svg .nut { fill: var(--text); }
+.chord-svg .dot { fill: var(--accent); }
+.chord-svg .fnum { fill: var(--accent-ink); font-size: 11px; font-weight: 700; }
+.chord-svg .open { fill: none; stroke: var(--text); stroke-width: 1.4; }
+.chord-svg .mark { fill: var(--muted); font-size: 14px; }
+.chord-svg .fretno, .chord-svg .sno { fill: var(--muted); font-size: 11px; }

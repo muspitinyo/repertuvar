@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -125,7 +125,7 @@ function applyTheme() {
 }
 
 function go(view, extra = {}) {
-  Scroller.stop();
+  Scroller.stop(); closeChord();
   Object.assign(ui, { view }, extra);
   render();
   const v = $('#view'); if (v) v.scrollTop = 0;
@@ -246,7 +246,11 @@ function prettyChord(c) {
 
 function renderSheet(s) {
   const map = chordMapper(s);
-  const chordHTML = (t) => (t.chord ? `<b class="c">${prettyChord(map(t.text))}</b>` : `<i class="d">${esc(t.text)}</i>`);
+  const chordHTML = (t) => {
+    if (!t.chord) return `<i class="d">${esc(t.text)}</i>`;
+    const c = map(t.text);
+    return `<b class="c" data-act="chord" data-chord="${esc(c)}">${prettyChord(c)}</b>`;
+  };
   const blocks = T.parseSheet(s.lyrics);
   if (!blocks.length) return '<p class="muted">Bu şarkıya henüz söz eklenmemiş.</p>';
   return blocks.map((b) => {
@@ -325,7 +329,7 @@ function viewSong() {
       </div>
       <div class="ctl ctl-capo">
         <span class="ctl-label">Kapo</span>
-        <div class="chips">${opts.map((o) => `<button class="chip${o.capo === cur.capo ? ' on' : ''}" data-act="set-capo" data-capo="${o.capo}">${o.capo ? 'Kapo ' + o.capo : 'Kapo yok'}<span class="small">${fmtKeyHTML(o.shape)} şekli</span></button>`).join('')}</div>
+        <div class="chips">${opts.map((o) => `<button class="chip${o.capo === cur.capo ? ' on' : ''}${o.easy ? ' easy' : ''}" data-act="set-capo" data-capo="${o.capo}">${o.capo ? 'Kapo ' + o.capo : 'Kapo yok'}<span class="small">${fmtKeyHTML(o.shape)} şekli${o.easy ? ' · kolay' : ''}</span></button>`).join('')}</div>
       </div>
       <div class="ctl ctl-size">
         <span class="ctl-label">Yazı</span>
@@ -353,7 +357,13 @@ function viewSong() {
   </section>`;
 }
 
-function bindSong() {}
+function bindSong() {
+  // seçili kapoyu görünür yap
+  const chips = $('.chips'), on = chips && chips.querySelector('.chip.on');
+  if (on && (on.offsetLeft + on.offsetWidth > chips.scrollLeft + chips.clientWidth - 24 || on.offsetLeft < chips.scrollLeft)) {
+    chips.scrollLeft = Math.max(0, on.offsetLeft - 40);
+  }
+}
 
 /* ---------- Otomatik kaydırma ---------- */
 const Scroller = {
@@ -630,12 +640,37 @@ function viewSettings() {
 }
 
 /* ---------- Olaylar ---------- */
+/* ---------- Akor şeması ---------- */
+function closeChord() { const p = $('#chordpop'); if (p) p.remove(); }
+function showChord(el) {
+  closeChord();
+  const name = el.dataset.chord;
+  const sh = Chords.shapeFor(name);
+  const pop = document.createElement('div');
+  pop.id = 'chordpop'; pop.className = 'chordpop';
+  pop.innerHTML = sh ? `
+    <div class="cp-head"><b>${prettyChord(name)}</b><button class="icon-btn" data-act="chord-close" aria-label="Kapat">${ICON.x}</button></div>
+    <div class="cp-body">${Chords.svg(sh)}<ul>${Chords.describe(sh).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>
+    <div class="cp-foot">Rakamlar parmakları gösterir: 1 işaret, 2 orta, 3 yüzük, 4 serçe. ○ açık tel, × çalınmaz.</div>`
+    : `<div class="cp-head"><b>${prettyChord(name)}</b><button class="icon-btn" data-act="chord-close" aria-label="Kapat">${ICON.x}</button></div><p class="muted">Bu akor için şema yok.</p>`;
+  document.body.appendChild(pop);
+  const r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let x = Math.min(Math.max(12, r.left), vw - pw - 12);
+  let y = r.bottom + 8;
+  if (y + ph > vh - 12) y = Math.max(12, r.top - ph - 8);
+  pop.style.left = x + 'px'; pop.style.top = y + 'px';
+}
+
 document.addEventListener('click', (e) => {
+  if ($('#chordpop') && !e.target.closest('#chordpop') && !e.target.closest('[data-act="chord"]')) closeChord();
   const t = e.target.closest('[data-act]');
   if (!t) return;
   const a = t.dataset.act, id = t.dataset.id;
   const s = ui.songId ? songById(ui.songId) : null;
   switch (a) {
+    case 'chord': showChord(t); break;
+    case 'chord-close': closeChord(); break;
     case 'tab': go(t.dataset.tab, { keyPanel: false }); break;
     case 'new': go('edit', { editId: null, from: 'library' }); setTimeout(() => $('#songform [name=title]')?.focus(), 50); break;
     case 'open': go('song', { songId: id, from: ui.view === 'night' ? 'night' : 'library', keyPanel: false }); break;
@@ -678,6 +713,7 @@ document.addEventListener('click', (e) => {
 
 // Şarkı ekranını kaydırma konumunu koruyarak yeniden çiz
 function rerenderSong() {
+  closeChord();
   const el = $('#sheet');
   const ratio = el && el.scrollHeight > el.clientHeight ? el.scrollTop / (el.scrollHeight - el.clientHeight) : 0;
   const wasRunning = Scroller.running;

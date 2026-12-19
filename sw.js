@@ -1,8 +1,8 @@
 /* İnternetsiz çalışma: uygulama dosyaları önbellekte tutulur. Sürüm değişince önbellek yenilenir. */
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const CACHE = 'repertuvar-' + VERSION;
 const FILES = [
-  './', 'index.html', 'style.css?v=' + VERSION, 'theory.js?v=' + VERSION, 'app.js?v=' + VERSION,
+  './', 'index.html', 'style.css?v=' + VERSION, 'theory.js?v=' + VERSION, 'chords.js?v=' + VERSION, 'app.js?v=' + VERSION,
   'manifest.webmanifest', 'nosleep.mp4', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 self.addEventListener('install', (e) => {
