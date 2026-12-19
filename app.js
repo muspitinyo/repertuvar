@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.4.1';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -359,8 +359,26 @@ function viewSong() {
 }
 
 function bindSong() {
+  const chips = $('.chips');
+  if (chips) {
+    // bilgisayarda: fare tekerleği ve sürükleyerek yana kaydırma (iPad'de parmakla kaydırılır)
+    chips.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { chips.scrollLeft += e.deltaY; e.preventDefault(); }
+    }, { passive: false });
+    let drag = null;
+    chips.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') drag = { x: e.clientX, left: chips.scrollLeft, moved: false }; });
+    chips.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 5) drag.moved = true;
+      if (drag.moved) chips.scrollLeft = drag.left - dx;
+    });
+    const end = () => { if (drag && drag.moved) chips.dataset.dragged = '1'; drag = null; };
+    chips.addEventListener('pointerup', end); chips.addEventListener('pointerleave', end);
+    chips.addEventListener('click', (e) => { if (chips.dataset.dragged) { e.stopPropagation(); e.preventDefault(); delete chips.dataset.dragged; } }, true);
+  }
   // seçili kapoyu görünür yap
-  const chips = $('.chips'), on = chips && chips.querySelector('.chip.on');
+  const on = chips && chips.querySelector('.chip.on');
   if (on && (on.offsetLeft + on.offsetWidth > chips.scrollLeft + chips.clientWidth - 24 || on.offsetLeft < chips.scrollLeft)) {
     chips.scrollLeft = Math.max(0, on.offsetLeft - 40);
   }
