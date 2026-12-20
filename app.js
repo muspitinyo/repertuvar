@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.8.1';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -57,6 +57,7 @@ function greeting() {
   const g = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
   return withName(g);
 }
+const CHEER_ENABLED = false; // Şef onaylayınca açılacak
 const CHEERS = [
   ['Harikaydın', 'Kulaklarımızın pası silindi.'],
   ['Yine döktürdün', 'Salonda kuru göz kalmadı.'],
@@ -630,7 +631,7 @@ function endNight() {
   n.archived = true; ui.pickerOpen = false;
   const [title, line] = pickCheer();
   save(); go('nights');
-  showCheer(title, line, n);
+  if (CHEER_ENABLED) showCheer(title, line, n);
 }
 function showCheer(title, line, n) {
   const ids = playedIds(n);
