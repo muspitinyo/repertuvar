@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.8.1';
+const APP_VERSION = '0.8.2';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -7,7 +7,7 @@ const T = Theory;
 const defaults = () => ({
   songs: [],
   nights: [],            // {id, date: 'YYYY-MM-DD', songIds: [], archived: bool}
-  prefs: { userName: 'Yeliz', theme: 'light', fontSize: 21, delay: 5, keepAwake: true },
+  prefs: { theme: 'light', fontSize: 21, delay: 5, keepAwake: true },
 });
 let data = load();
 
@@ -50,22 +50,21 @@ function songSettings(s) {
 }
 
 /* ---------- Yeliz ---------- */
-const userName = () => (data.prefs.userName || '').trim();
+const userName = () => 'Yeliz';
 const withName = (txt, sep = ' ') => (userName() ? txt + sep + userName() : txt);
 function greeting() {
   const h = new Date().getHours();
   const g = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
   return withName(g);
 }
-const CHEER_ENABLED = false; // Şef onaylayınca açılacak
 const CHEERS = [
   ['Harikaydın', 'Kulaklarımızın pası silindi.'],
   ['Yine döktürdün', 'Salonda kuru göz kalmadı.'],
   ['Bravo', 'Teller de sesin de bu gece bambaşkaydı.'],
-  ['Ellerine sağlık', 'Akorlar yerine oturdu, gece tadında bitti.'],
+  ['Ellerine sağlık', 'Akorlar yerine oturdu, gece harikaydı.'],
   ['Muhteşemdin', 'Bu geceyi herkes uzun süre anlatacak.'],
-  ['Sahne senindi', 'Her şarkıda biraz daha yükseldin.'],
-  ['Sesine sağlık', 'Dinleyenlerin içi ısındı, gece hafifledi.'],
+  ['Sahne senindi', 'Her şarkıda daha da iyiydin.'],
+  ['Sesine sağlık', 'Dinleyenlerin içi ısındı, gecemiz güzelleşti.'],
   ['Ne geceydi ama', 'Gitarın da sen de bu gece çok güzel konuştunuz.'],
 ];
 function pickCheer() {
@@ -631,7 +630,7 @@ function endNight() {
   n.archived = true; ui.pickerOpen = false;
   const [title, line] = pickCheer();
   save(); go('nights');
-  if (CHEER_ENABLED) showCheer(title, line, n);
+  showCheer(title, line, n);
 }
 function showCheer(title, line, n) {
   const ids = playedIds(n);
@@ -819,8 +818,6 @@ function viewSettings() {
   <section class="page">
     <div class="page-head"><div><h1>Ayarlar</h1><div class="meta">Sürüm ${APP_VERSION}</div></div></div>
     <ul class="list settings">
-      <li class="row"><div class="cell-main"><div class="title">Adın</div><div class="sub">Karşılamada ve gece sonu mesajlarında görünür</div></div>
-        <input class="name-input" value="${esc(p.userName || '')}" placeholder="Adın" maxlength="30" data-pref="userName"></li>
       <li class="row"><div class="cell-main"><div class="title">Tema</div><div class="sub">Karanlık: sahnede göz almayan koyu görünüm. Sistem: iPad’in ayarına uyar.</div></div>
         <div class="seg choice">${[['light', 'Açık'], ['dark', 'Karanlık'], ['system', 'Sistem']].map(([k, l]) => `<button class="${p.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div></li>
       <li class="row"><div class="cell-main"><div class="title">Ekran kararmasın</div><div class="sub">${wake}</div></div>
@@ -951,12 +948,6 @@ document.addEventListener('input', (e) => {
     tmp.innerHTML = viewPicker(n);
     $('#pickbody').innerHTML = tmp.querySelector('#pickbody').innerHTML;
   }
-});
-
-// Ayarlardaki ad
-document.addEventListener('change', (e) => {
-  const k = e.target.dataset && e.target.dataset.pref; if (!k) return;
-  data.prefs[k] = e.target.value.trim(); save();
 });
 
 // Gece tarihi / adı
