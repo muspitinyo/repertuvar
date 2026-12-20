@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.8.6';
+const APP_VERSION = '0.8.7';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
