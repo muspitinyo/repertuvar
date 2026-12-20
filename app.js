@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.8.0';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -7,7 +7,7 @@ const T = Theory;
 const defaults = () => ({
   songs: [],
   nights: [],            // {id, date: 'YYYY-MM-DD', songIds: [], archived: bool}
-  prefs: { theme: 'light', fontSize: 21, delay: 5, keepAwake: true },
+  prefs: { userName: 'Yeliz', theme: 'light', fontSize: 21, delay: 5, keepAwake: true },
 });
 let data = load();
 
@@ -37,7 +37,7 @@ const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
 
 function usageCounts() {
   const m = new Map();
-  for (const n of data.nights) if (n.archived) for (const id of new Set(n.songIds)) m.set(id, (m.get(id) || 0) + 1);
+  for (const n of data.nights) if (n.archived) for (const id of new Set(playedIds(n))) m.set(id, (m.get(id) || 0) + 1);
   return m;
 }
 function songSettings(s) {
@@ -48,6 +48,34 @@ function songSettings(s) {
   if (typeof st.speed !== 'number') st.speed = 1;
   return st;
 }
+
+/* ---------- Yeliz ---------- */
+const userName = () => (data.prefs.userName || '').trim();
+const withName = (txt, sep = ' ') => (userName() ? txt + sep + userName() : txt);
+function greeting() {
+  const h = new Date().getHours();
+  const g = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
+  return withName(g);
+}
+const CHEERS = [
+  ['Harikaydın', 'Kulaklarımızın pası silindi.'],
+  ['Yine döktürdün', 'Salonda kuru göz kalmadı.'],
+  ['Bravo', 'Teller de sesin de bu gece bambaşkaydı.'],
+  ['Ellerine sağlık', 'Akorlar yerine oturdu, gece tadında bitti.'],
+  ['Muhteşemdin', 'Bu geceyi herkes uzun süre anlatacak.'],
+  ['Sahne senindi', 'Her şarkıda biraz daha yükseldin.'],
+  ['Sesine sağlık', 'Dinleyenlerin içi ısındı, gece hafifledi.'],
+  ['Ne geceydi ama', 'Gitarın da sen de bu gece çok güzel konuştunuz.'],
+];
+function pickCheer() {
+  const recent = data.cheerRecent || [];
+  const pool = CHEERS.map((_, i) => i).filter((i) => !recent.includes(i));
+  const i = pool[Math.floor(Math.random() * pool.length)];
+  data.cheerRecent = [...recent, i].slice(-2); // son 2 gecenin mesajı tekrar çıkmaz
+  return CHEERS[i];
+}
+// Bir gecede çalınan şarkılar: işaret varsa işaretliler, yoksa listenin tamamı
+const playedIds = (n) => (n.played && n.played.length ? n.played : n.songIds).filter((id) => songById(id));
 
 /* ---------- Yardımcılar ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -178,7 +206,7 @@ function viewLibrary() {
   return `
   <section class="page">
     <div class="page-head">
-      <div><h1>Şarkılar</h1><div class="meta">${data.songs.length} şarkı</div></div>
+      <div><div class="hello">${esc(greeting())}</div><h1>Şarkılar</h1><div class="meta">${data.songs.length} şarkı${data.songs.length ? ' · bu gece ne çalıyoruz?' : ''}</div></div>
       <button class="btn primary" data-act="new">${ICON.plus}<span>Şarkı ekle</span></button>
     </div>
     <div class="toolbar">
@@ -189,7 +217,7 @@ function viewLibrary() {
     <div class="list-head song-cols"><div>Şarkı</div><div>Ton</div><div>Süre</div><div>Kullanım</div><div></div></div>
     <ul class="list" id="results">${rows || '<li class="empty-note">Aramaya uyan şarkı yok.</li>'}</ul>` : `
     <div class="empty">
-      <p>Repertuvar henüz boş.</p>
+      <p>${esc(withName('Repertuvar henüz boş', ', '))}.</p>
       <p class="muted">Bir akor sitesinden şarkıyı kopyalayıp “Şarkı ekle” ile yapıştırabilirsin. Akorlar sözün üstündeki satırda kalır.</p>
     </div>`}
   </section>`;
@@ -519,7 +547,7 @@ function viewNights() {
   return `
   <section class="page">
     <div class="page-head">
-      <div><h1>Geceler</h1><div class="meta">Bu geceyi aç ya da sonraki geceleri önceden hazırla</div></div>
+      <div><h1>Geceler</h1><div class="meta">${esc(withName('Bu geceyi aç ya da sonraki geceleri önceden hazırla', ', '))}</div></div>
       <button class="btn primary" data-act="night-new">${ICON.plus}<span>Yeni gece hazırla</span></button>
     </div>
     <h2 class="sec">Bu gece <span class="muted">${fmtDate(today)}</span></h2>
@@ -600,7 +628,24 @@ function endNight() {
   if (!n.songIds.length) { data.nights = data.nights.filter((x) => x !== n); save(); go('nights'); return; }
   if (!confirm('Gece bitsin mi? Liste Geçmiş’e kaydedilir ve şarkıların kullanım sayısı artar.')) return;
   n.archived = true; ui.pickerOpen = false;
+  const [title, line] = pickCheer();
   save(); go('nights');
+  showCheer(title, line, n);
+}
+function showCheer(title, line, n) {
+  const ids = playedIds(n);
+  const mins = Math.round(ids.reduce((a, id) => a + (songById(id).duration || 0), 0) / 60);
+  const el = document.createElement('div');
+  el.className = 'cheer'; el.id = 'cheer';
+  el.innerHTML = `<div class="cheer-card" role="dialog" aria-modal="true">
+    <svg class="cheer-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5.3 0 9.4 1.8 9.4 5.3 0 5-5.6 13.3-9.4 16.5-3.8-3.2-9.4-11.5-9.4-16.5C6.6 5.8 10.7 4 16 4z" fill="currentColor"/></svg>
+    <h2>${esc(withName(title))}!</h2>
+    <p class="cheer-line">${esc(line)}</p>
+    <p class="cheer-stats">${ids.length} şarkı${mins ? ' · ' + mins + ' dakika' : ''} · ${esc(nightTitle({ ...n, archived: true }))}</p>
+    <button class="btn primary" data-act="cheer-close">Teşekkürler</button>
+  </div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('in'));
 }
 function nextFreeDate() {
   const taken = new Set(data.nights.filter((n) => !n.archived).map((n) => n.date));
@@ -657,30 +702,66 @@ function bindDrag() {
 function viewHistory() {
   const past = data.nights.filter((n) => n.archived).reverse().sort((a, b) => b.date.localeCompare(a.date));
   const counts = usageCounts();
+  // 1. özet
+  const allPlayed = past.flatMap(playedIds);
+  const totalSec = allPlayed.reduce((a, id) => a + (songById(id).duration || 0), 0);
+  const artistCount = new Map();
+  allPlayed.forEach((id) => { const a = (songById(id).artist || '').trim(); if (a) artistCount.set(a, (artistCount.get(a) || 0) + 1); });
+  const topArtist = [...artistCount.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]))[0];
+  const hrs = Math.floor(totalSec / 3600), mins = Math.round((totalSec % 3600) / 60);
+  const stats = [
+    [past.length, 'gece'],
+    [allPlayed.length, 'şarkı çalındı'],
+    [hrs ? `${hrs} sa ${mins} dk` : `${mins} dk`, 'toplam süre'],
+    [topArtist ? esc(topArtist[0]) : '—', 'en çok çalınan sanatçı'],
+  ];
+  // 4. en sık çalınanlar
   const top = data.songs.filter((s) => counts.get(s.id)).sort((a, b) => counts.get(b.id) - counts.get(a.id) || collator.compare(a.title, b.title)).slice(0, 10);
-  const nights = past.map((n) => {
+  const maxC = top.length ? counts.get(top[0].id) : 1;
+  // 5. bir süredir çalınmayanlar
+  const last = new Map();
+  past.forEach((n) => playedIds(n).forEach((id) => { if (!last.has(id) || last.get(id) < n.date) last.set(id, n.date); }));
+  const cutoff = new Date(Date.now() - 30 * 864e5); cutoff.setMinutes(cutoff.getMinutes() - cutoff.getTimezoneOffset());
+  const cut = cutoff.toISOString().slice(0, 10);
+  const stale = data.songs.filter((s) => !last.has(s.id) || last.get(s.id) < cut)
+    .sort((a, b) => (last.get(a.id) || '').localeCompare(last.get(b.id) || '') || collator.compare(a.title, b.title)).slice(0, 8);
+  // 2. aylara göre
+  const months = new Map();
+  past.forEach((n) => { const k = n.date.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(n); });
+  const nightItem = (n) => {
     const songs = n.songIds.map(songById).filter(Boolean);
+    const marked = n.played && n.played.length;
+    const pl = new Set(playedIds(n));
+    const sec = [...pl].reduce((a, id) => a + (songById(id).duration || 0), 0);
     const open = ui.openNight === n.id;
     return `
     <li class="night-item${open ? ' open' : ''}">
       <button class="row night-sum" data-act="toggle-night" data-id="${n.id}">
-        <div class="cell-main"><div class="title">${n.name ? esc(n.name) + ' · ' : ''}${fmtDate(n.date)}</div><div class="sub">${songs.slice(0, 4).map((s) => esc(s.title)).join(', ')}${songs.length > 4 ? '…' : ''}</div></div>
-        <div class="cell">${songs.length} şarkı</div>
+        <div class="date-badge"><b>${new Date(n.date + 'T12:00:00').getDate()}</b><span>${fmtDate(n.date, { weekday: 'short' })}</span></div>
+        <div class="cell-main"><div class="title">${esc(n.name || fmtDate(n.date, { day: 'numeric', month: 'long', weekday: 'long' }))}</div>
+          <div class="sub">${marked ? `${songs.length} şarkıdan ${pl.size}’i çalındı` : `${songs.length} şarkı`}${sec ? ' · ' + Math.round(sec / 60) + ' dk' : ''}</div></div>
+        <div class="cell first">${esc(songs.slice(0, 3).map((x) => x.title).join(', '))}${songs.length > 3 ? '…' : ''}</div>
+        <div class="chev">${ICON.next}</div>
       </button>
-      ${open ? `<ol class="sublist">${songs.map((s) => `<li data-act="open-hist" data-night="${n.id}" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${esc(s.artist || '')}</span></li>`).join('')}</ol>
+      ${open ? `<ol class="sublist">${songs.map((s) => `<li class="${marked ? (pl.has(s.id) ? 'pl' : 'np') : ''}" data-act="open-hist" data-night="${n.id}" data-id="${s.id}">${marked && pl.has(s.id) ? `<span class="tick">${ICON.check}</span>` : ''}<span>${esc(s.title)}</span><span class="muted">${esc(s.artist || '')}</span></li>`).join('')}</ol>
       <div class="sub-actions"><button class="btn" data-act="reuse-night" data-id="${n.id}">Bu listeyle yeni gece hazırla</button><button class="btn quiet danger" data-act="night-delete" data-id="${n.id}">Geceyi sil</button></div>` : ''}
     </li>`;
-  }).join('');
+  };
+  const monthName = (k) => new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date(k + '-15T12:00:00'));
+  const list = [...months.entries()].map(([k, ns]) => `<h2 class="sec month">${monthName(k)} <span class="muted">${ns.length} gece</span></h2><ul class="list">${ns.map(nightItem).join('')}</ul>`).join('');
   return `
   <section class="page">
-    <div class="page-head"><div><h1>Geçmiş geceler</h1><div class="meta">${past.length} gece</div></div></div>
+    <div class="page-head"><div><h1>Geçmiş geceler</h1><div class="meta">${past.length ? esc(withName('Şimdiye kadar çaldıkların', ', ')) : 'Biten geceler burada birikir'}</div></div></div>
+    ${past.length ? `<div class="stats">${stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>` : ''}
     <div class="two-col">
       <div>
-        ${past.length ? `<ul class="list">${nights}</ul>` : '<div class="empty"><p>Henüz geçmiş gece yok.</p><p class="muted">Geceler ekranında bir gecede “Geceyi bitir” dediğinde liste buraya kaydedilir.</p></div>'}
+        ${past.length ? list : '<div class="empty"><p>Henüz geçmiş gece yok.</p><p class="muted">Geceler ekranında bir gecede “Geceyi bitir” dediğinde liste buraya kaydedilir.</p></div>'}
       </div>
       <aside>
         <h2 class="sec">En sık çalınanlar</h2>
-        ${top.length ? `<ol class="toplist">${top.map((s) => `<li data-act="open" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${counts.get(s.id)} gece</span></li>`).join('')}</ol>` : '<p class="muted">Gece listeleri oluştukça burada görünür.</p>'}
+        ${top.length ? `<ol class="toplist bars">${top.map((s) => `<li data-act="open" data-id="${s.id}"><div class="tl-row"><span class="tl-t">${esc(s.title)}</span><span class="muted">${counts.get(s.id)} gece</span></div><div class="bar"><i style="width:${Math.max(6, Math.round(counts.get(s.id) / maxC * 100))}%"></i></div></li>`).join('')}</ol>` : '<p class="muted">Gece listeleri oluştukça burada görünür.</p>'}
+        ${data.songs.length ? `<h2 class="sec">Bir süredir çalmadıkların <span class="muted">son 30 gün</span></h2>
+        ${stale.length ? `<ul class="stalelist">${stale.map((s) => `<li data-act="open" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${last.has(s.id) ? fmtDate(last.get(s.id), { day: 'numeric', month: 'short' }) : 'hiç çalınmadı'}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(withName('Hepsini yakın zamanda çaldın', ', '))}.</p>`}` : ''}
       </aside>
     </div>
   </section>`;
@@ -737,6 +818,8 @@ function viewSettings() {
   <section class="page">
     <div class="page-head"><div><h1>Ayarlar</h1><div class="meta">Sürüm ${APP_VERSION}</div></div></div>
     <ul class="list settings">
+      <li class="row"><div class="cell-main"><div class="title">Adın</div><div class="sub">Karşılamada ve gece sonu mesajlarında görünür</div></div>
+        <input class="name-input" value="${esc(p.userName || '')}" placeholder="Adın" maxlength="30" data-pref="userName"></li>
       <li class="row"><div class="cell-main"><div class="title">Tema</div><div class="sub">Karanlık: sahnede göz almayan koyu görünüm. Sistem: iPad’in ayarına uyar.</div></div>
         <div class="seg choice">${[['light', 'Açık'], ['dark', 'Karanlık'], ['system', 'Sistem']].map(([k, l]) => `<button class="${p.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div></li>
       <li class="row"><div class="cell-main"><div class="title">Ekran kararmasın</div><div class="sub">${wake}</div></div>
@@ -816,6 +899,7 @@ document.addEventListener('click', (e) => {
     case 'night-new': newNight(t.dataset.date); break;
     case 'open-night': go('night', { nightId: id, pickerOpen: false }); break;
     case 'night-delete': deleteNight(id); break;
+    case 'cheer-close': { const c = $('#cheer'); if (c) c.remove(); break; }
     case 'night-end': endNight(); break;
     case 'toggle-suggested': data.prefs.showSuggested = !data.prefs.showSuggested; save(); render(); break;
     case 'lib-view': data.prefs.libView = t.dataset.k; save(); render(); break;
@@ -866,6 +950,12 @@ document.addEventListener('input', (e) => {
     tmp.innerHTML = viewPicker(n);
     $('#pickbody').innerHTML = tmp.querySelector('#pickbody').innerHTML;
   }
+});
+
+// Ayarlardaki ad
+document.addEventListener('change', (e) => {
+  const k = e.target.dataset && e.target.dataset.pref; if (!k) return;
+  data.prefs[k] = e.target.value.trim(); save();
 });
 
 // Gece tarihi / adı
