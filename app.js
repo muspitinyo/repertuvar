@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.9.8';
+const APP_VERSION = '0.9.9';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -675,7 +675,7 @@ function closeCheer() {
   const c = $('#cheer'); if (!c || c.classList.contains('out')) return;
   c.classList.add('out');
   const done = () => c.remove();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 260);
+  setTimeout(done, 260);
 }
 function nextFreeDate() {
   const taken = new Set(data.nights.filter((n) => !n.archived).map((n) => n.date));

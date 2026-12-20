@@ -462,7 +462,7 @@ html.dark { --played: rgba(110, 170, 100, .16); --played-ink: #9ccf90; }
 @keyframes cheerRing { 0% { opacity: .55; transform: scale(.6); } 100% { opacity: 0; transform: scale(2.4); } }
 @keyframes cheerBit { 0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(.4); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 14px)) rotate(var(--r)) scale(1); } }
 @keyframes cheerUp { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .cheer, .cheer *, .cheer.out, .cheer.out .cheer-card { animation: none !important; } .cheer-burst i, .cheer-ring { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cheer *, .cheer.out .cheer-card { animation: none !important; } .cheer { animation: cheerFade .3s ease-out both; } .cheer-card { animation: pageFade .4s ease-out both !important; } .cheer.out { animation: cheerFadeOut .25s ease-in both; } .cheer-burst i, .cheer-ring { display: none; } }
 .cheer-card h2, .cheer-line { position: relative; z-index: 2; }
 
 /* v0.8.8 Geçmiş istatistik alanı: kenarlardan merkeze yumuşak bordo geçiş.
@@ -585,8 +585,8 @@ html.dark .sec-toggle .chev { background: linear-gradient(180deg, #8e3a48, #6e26
 @media (max-width: 900px) { .stats { padding: 22px 0 20px; margin: 10px 0 16px; } }
 
 /* v0.9.8 hareket: sayfa geçişi (0.32 sn) ve düğme geri bildirimi */
-@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-#view > .enter { animation: pageIn .32s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+#view > .enter { animation: pageIn .4s cubic-bezier(.25, .6, .3, 1) both; }
 .btn, .icon-btn, .tabs button, .seg button, .chip, .keyb, .sec-toggle, .link, .row[data-act], .night-sum, .nights-row, .toplist li, .stalelist li, .played-box {
   transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .12s; }
 .btn:active, .sec-toggle:active, .chip:active, .keyb:active { transform: translateY(1px); }
@@ -607,4 +607,6 @@ html.dark .sec-toggle .chev { background: linear-gradient(180deg, #8e3a48, #6e26
   .toplist li:hover .tl-t { color: var(--accent); }
 }
 .btn:focus-visible, .tabs button:focus-visible, .icon-btn:focus-visible, .sec-toggle:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { #view > .enter { animation: none; } }
+/* Windows'ta "Animasyon efektleri" kapalıysa hareket yerine yalnız yumuşak belirme */
+@keyframes pageFade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #view > .enter { animation: pageFade .4s ease-out both; } }
