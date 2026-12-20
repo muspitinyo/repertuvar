@@ -574,3 +574,12 @@ html.dark .sec-toggle .chev { background: linear-gradient(180deg, #8e3a48, #6e26
 .brand { font-size: 24px; gap: 12px; }
 .brand .mark { width: 38px; height: 38px; border-radius: 9px; }
 .brand .ptag { font-size: 13px; }
+/* v0.9.7 özet şeridi: koyu zemin yerine çizgi dili — her değerin solunda ince bordo çizgi */
+.stats::before { display: none; }
+.stat { position: relative; padding-left: 16px; }
+.stat::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent)); }
+.stat b { color: var(--accent); }
+.stat span { color: var(--muted); }
+.stats { padding: 22px 0 20px; margin: 10px 0 16px; }
+@media (max-width: 900px) { .stats { padding: 22px 0 20px; margin: 10px 0 16px; } }
