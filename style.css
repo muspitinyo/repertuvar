@@ -543,3 +543,24 @@ html.dark .sec-toggle .chev { background: linear-gradient(180deg, #8e3a48, #6e26
 .sec-toggle .chev { margin-right: 10px; }
 .sec-toggle .muted { margin-left: 6px; }
 .sec-toggle:active { transform: translateY(1px); }
+
+/* v0.9.3 pembe ton yerine hafif kabartma: açık zemin + çok yumuşak gölge */
+:root { --raise: 0 1px 2px rgba(60, 28, 34, .05), 0 6px 18px rgba(60, 28, 34, .07); }
+html.dark { --raise: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .35); }
+.field::before, .field-strong::before {
+  background: var(--surface); border-radius: 14px; box-shadow: var(--raise);
+  -webkit-mask-image: none; mask-image: none;
+}
+.two-col aside.field::before { -webkit-mask-image: none; mask-image: none; }
+.night-fields.field { margin-bottom: 8px; }
+.night-fields.field::before { inset: 4px -20px -6px; }
+/* Önerilen: tek parça kabartma kart; yazılar yerinden oynamaz (negatif kenar + eşit iç boşluk) */
+.list > li.sug-group { --sx: 30px; list-style: none; display: flow-root; margin: -6px calc(-1 * var(--sx)) -12px; padding: 6px var(--sx) 12px;
+  background: var(--surface); border-radius: 14px; box-shadow: var(--raise); }
+.list > li.sug-group.open { margin-bottom: -8px; padding-bottom: 8px; }
+@media (max-width: 900px) { .list > li.sug-group { --sx: 18px; } }
+.sug-group .sec-row { list-style: none; }
+.sug-group .sug-list { margin: 0; padding: 0; }
+.sug-group .sug-list > .row:last-child::after { display: none; }
+.list > li.sug-group + li.sec-row { display: flow-root; }
+.sec-toggle { background: linear-gradient(180deg, var(--surface) 30%, color-mix(in srgb, var(--accent) 8%, var(--surface)) 100%); }

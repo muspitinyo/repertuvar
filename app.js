@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.9.2';
+const APP_VERSION = '0.9.3';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -201,7 +201,7 @@ function viewLibrary() {
   } else {
     main = (suggested.length ? '<li class="sec-row"><h2 class="sec">Bütün şarkılar <span class="muted">A’dan Z’ye</span></h2></li>' : '') + list.map(rowHTML).join('');
   }
-  const rows = (suggested.length ? `<li class="sec-row sug sug-first${showSug ? '' : ' sug-last'}"><button class="sec sec-toggle${showSug ? ' open' : ''}" data-act="toggle-suggested" aria-expanded="${showSug}"><span class="chev">${ICON.next}</span>Önerilen <span class="muted">en sık çalınanlar · ${suggested.length}</span></button></li>${showSug ? suggested.map((x, i) => rowHTML(x).replace('class="row song-row"', `class="row song-row sug${i === suggested.length - 1 ? ' sug-last' : ''}"`)).join('') : ''}` : '')
+  const rows = (suggested.length ? `<li class="sug-group${showSug ? ' open' : ''}"><div class="sec-row"><button class="sec sec-toggle${showSug ? ' open' : ''}" data-act="toggle-suggested" aria-expanded="${showSug}"><span class="chev">${ICON.next}</span>Önerilen <span class="muted">en sık çalınanlar · ${suggested.length}</span></button></div>${showSug ? `<ul class="list sug-list">${suggested.map(rowHTML).join('')}</ul>` : ''}</li>` : '')
     + main;
   return `
   <section class="page">
