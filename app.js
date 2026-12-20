@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.9.7';
+const APP_VERSION = '0.9.8';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -171,7 +171,17 @@ function render() {
   v.innerHTML = ({ library: viewLibrary, song: viewSong, edit: viewEdit, night: viewNight, nights: viewNights, history: viewHistory, settings: viewSettings }[ui.view])();
   if (ui.view === 'night') bindDrag();
   if (ui.view === 'song') bindSong();
+  /* sayfa değişince kısa giriş animasyonu (aynı sayfada yeniden çizimde yok) */
+  if (lastView !== ui.view) {
+    const page = v.firstElementChild;
+    if (page && lastView !== null) {
+      page.classList.add('enter');
+      page.addEventListener('animationend', () => page.classList.remove('enter'), { once: true });
+    }
+    lastView = ui.view;
+  }
 }
+let lastView = null;
 
 /* ---------- Şarkılar ---------- */
 function viewLibrary() {

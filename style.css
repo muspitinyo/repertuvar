@@ -583,3 +583,28 @@ html.dark .sec-toggle .chev { background: linear-gradient(180deg, #8e3a48, #6e26
 .stat span { color: var(--muted); }
 .stats { padding: 22px 0 20px; margin: 10px 0 16px; }
 @media (max-width: 900px) { .stats { padding: 22px 0 20px; margin: 10px 0 16px; } }
+
+/* v0.9.8 hareket: sayfa geçişi (0.32 sn) ve düğme geri bildirimi */
+@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+#view > .enter { animation: pageIn .32s cubic-bezier(.2, .7, .3, 1) both; }
+.btn, .icon-btn, .tabs button, .seg button, .chip, .keyb, .sec-toggle, .link, .row[data-act], .night-sum, .nights-row, .toplist li, .stalelist li, .played-box {
+  transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .12s; }
+.btn:active, .sec-toggle:active, .chip:active, .keyb:active { transform: translateY(1px); }
+.btn.quiet:active, .btn:active { opacity: 1; }
+@media (hover: hover) {
+  .btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); color: var(--accent); }
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 86%, #000); color: var(--accent-ink); border-color: transparent; }
+  .btn.quiet:hover { background-color: var(--accent-soft); }
+  .btn.danger:hover { color: var(--danger); background-color: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .icon-btn:hover { background: var(--accent-soft); color: var(--accent); }
+  .tabs button:not(.on):hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .seg button:hover { background: var(--accent-soft); color: var(--accent); }
+  .seg.choice button.on:hover { background: color-mix(in srgb, var(--accent) 86%, #000); color: var(--accent-ink); }
+  .chip:hover, .keyb:hover { border-color: var(--accent); }
+  .sec-toggle:hover { box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 24%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .link:hover { color: color-mix(in srgb, var(--accent) 80%, #000); }
+  .list > .row[data-act]:hover, .sug-list > .row:hover, .night-sum:hover, .nights-row:hover, .stalelist li:hover { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .toplist li:hover .tl-t { color: var(--accent); }
+}
+.btn:focus-visible, .tabs button:focus-visible, .icon-btn:focus-visible, .sec-toggle:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { #view > .enter { animation: none; } }
