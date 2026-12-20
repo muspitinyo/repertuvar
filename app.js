@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.8.2';
+const APP_VERSION = '0.8.3';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -217,7 +217,7 @@ function viewLibrary() {
     <div class="list-head song-cols"><div>Şarkı</div><div>Ton</div><div>Süre</div><div>Kullanım</div><div></div></div>
     <ul class="list" id="results">${rows || '<li class="empty-note">Aramaya uyan şarkı yok.</li>'}</ul>` : `
     <div class="empty">
-      <p>${esc(withName('Repertuvar henüz boş', ', '))}.</p>
+      <p>Repertuvarın henüz boş, Yeliz. İlk şarkıyı birlikte ekleyelim.</p>
       <p class="muted">Bir akor sitesinden şarkıyı kopyalayıp “Şarkı ekle” ile yapıştırabilirsin. Akorlar sözün üstündeki satırda kalır.</p>
     </div>`}
   </section>`;
@@ -547,7 +547,7 @@ function viewNights() {
   return `
   <section class="page">
     <div class="page-head">
-      <div><h1>Geceler</h1><div class="meta">${esc(withName('Bu geceyi aç ya da sonraki geceleri önceden hazırla', ', '))}</div></div>
+      <div><h1>Geceler</h1><div class="meta">Bu geceyi aç ya da sonraki geceleri önceden hazırla</div></div>
       <button class="btn primary" data-act="night-new">${ICON.plus}<span>Yeni gece hazırla</span></button>
     </div>
     <h2 class="sec">Bu gece <span class="muted">${fmtDate(today)}</span></h2>
@@ -751,7 +751,7 @@ function viewHistory() {
   const list = [...months.entries()].map(([k, ns]) => `<h2 class="sec month">${monthName(k)} <span class="muted">${ns.length} gece</span></h2><ul class="list">${ns.map(nightItem).join('')}</ul>`).join('');
   return `
   <section class="page">
-    <div class="page-head"><div><h1>Geçmiş geceler</h1><div class="meta">${past.length ? esc(withName('Şimdiye kadar çaldıkların', ', ')) : 'Biten geceler burada birikir'}</div></div></div>
+    <div class="page-head"><div><h1>Geçmiş geceler</h1><div class="meta">${past.length ? 'Yeliz, şimdiye kadar çaldığın her şey burada' : 'Biten geceler burada birikir'}</div></div></div>
     ${past.length ? `<div class="stats">${stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>` : ''}
     <div class="two-col">
       <div>
@@ -761,7 +761,7 @@ function viewHistory() {
         <h2 class="sec">En sık çalınanlar</h2>
         ${top.length ? `<ol class="toplist bars">${top.map((s) => `<li data-act="open" data-id="${s.id}"><div class="tl-row"><span class="tl-t">${esc(s.title)}</span><span class="muted">${counts.get(s.id)} gece</span></div><div class="bar"><i style="width:${Math.max(6, Math.round(counts.get(s.id) / maxC * 100))}%"></i></div></li>`).join('')}</ol>` : '<p class="muted">Gece listeleri oluştukça burada görünür.</p>'}
         ${data.songs.length ? `<h2 class="sec">Bir süredir çalmadıkların <span class="muted">son 30 gün</span></h2>
-        ${stale.length ? `<ul class="stalelist">${stale.map((s) => `<li data-act="open" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${last.has(s.id) ? fmtDate(last.get(s.id), { day: 'numeric', month: 'short' }) : 'hiç çalınmadı'}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(withName('Hepsini yakın zamanda çaldın', ', '))}.</p>`}` : ''}
+        ${stale.length ? `<ul class="stalelist">${stale.map((s) => `<li data-act="open" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${last.has(s.id) ? fmtDate(last.get(s.id), { day: 'numeric', month: 'short' }) : 'hiç çalınmadı'}</span></li>`).join('')}</ul>` : `<p class="muted">Hepsini yakın zamanda çaldın.</p>`}` : ''}
       </aside>
     </div>
   </section>`;
