@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.9.1';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -550,10 +550,8 @@ function viewNights() {
       <div><h1>Geceler</h1><div class="meta">Bu geceyi aç ya da sonraki geceleri önceden hazırla</div></div>
       <button class="btn primary" data-act="night-new">${ICON.plus}<span>Yeni gece hazırla</span></button>
     </div>
-    <div class="field field-strong tonight-field">
     <h2 class="sec">Bu gece <span class="muted">${fmtDate(today)}</span></h2>
     ${tonight.length ? `<ul class="list">${tonight.map(row).join('')}</ul>` : `<div class="inline-empty"><span class="muted">Bu gece için liste yok.</span><button class="btn" data-act="night-new" data-date="${today}">Bu geceyi başlat</button></div>`}
-    </div>
     <h2 class="sec">Hazırlıktaki geceler</h2>
     ${upcoming.length ? `<ul class="list">${upcoming.map(row).join('')}</ul>` : '<p class="muted empty-line">Sonraki bir gece için liste hazırlamak istersen “Yeni gece hazırla”ya dokun, tarihini sonra seçersin.</p>'}
     ${stale.length ? `<h2 class="sec">Bitirilmemiş geceler <span class="muted">tarihi geçti</span></h2><ul class="list">${stale.map(row).join('')}</ul><p class="hint">Bu gecelerde “Geceyi bitir” dersen Geçmiş’e kaydedilir; gerek yoksa silebilirsin.</p>` : ''}
