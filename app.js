@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.8.8';
+const APP_VERSION = '0.9.0';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -201,7 +201,7 @@ function viewLibrary() {
   } else {
     main = (suggested.length ? '<li class="sec-row"><h2 class="sec">Bütün şarkılar <span class="muted">A’dan Z’ye</span></h2></li>' : '') + list.map(rowHTML).join('');
   }
-  const rows = (suggested.length ? `<li class="sec-row"><button class="sec sec-toggle${showSug ? ' open' : ''}" data-act="toggle-suggested" aria-expanded="${showSug}"><span class="chev">${ICON.next}</span>Önerilen <span class="muted">en sık çalınanlar · ${suggested.length}</span></button></li>${showSug ? suggested.map(rowHTML).join('') : ''}` : '')
+  const rows = (suggested.length ? `<li class="sec-row sug sug-first${showSug ? '' : ' sug-last'}"><button class="sec sec-toggle${showSug ? ' open' : ''}" data-act="toggle-suggested" aria-expanded="${showSug}"><span class="chev">${ICON.next}</span>Önerilen <span class="muted">en sık çalınanlar · ${suggested.length}</span></button></li>${showSug ? suggested.map((x, i) => rowHTML(x).replace('class="row song-row"', `class="row song-row sug${i === suggested.length - 1 ? ' sug-last' : ''}"`)).join('') : ''}` : '')
     + main;
   return `
   <section class="page">
@@ -550,8 +550,10 @@ function viewNights() {
       <div><h1>Geceler</h1><div class="meta">Bu geceyi aç ya da sonraki geceleri önceden hazırla</div></div>
       <button class="btn primary" data-act="night-new">${ICON.plus}<span>Yeni gece hazırla</span></button>
     </div>
+    <div class="field field-strong tonight-field">
     <h2 class="sec">Bu gece <span class="muted">${fmtDate(today)}</span></h2>
     ${tonight.length ? `<ul class="list">${tonight.map(row).join('')}</ul>` : `<div class="inline-empty"><span class="muted">Bu gece için liste yok.</span><button class="btn" data-act="night-new" data-date="${today}">Bu geceyi başlat</button></div>`}
+    </div>
     <h2 class="sec">Hazırlıktaki geceler</h2>
     ${upcoming.length ? `<ul class="list">${upcoming.map(row).join('')}</ul>` : '<p class="muted empty-line">Sonraki bir gece için liste hazırlamak istersen “Yeni gece hazırla”ya dokun, tarihini sonra seçersin.</p>'}
     ${stale.length ? `<h2 class="sec">Bitirilmemiş geceler <span class="muted">tarihi geçti</span></h2><ul class="list">${stale.map(row).join('')}</ul><p class="hint">Bu gecelerde “Geceyi bitir” dersen Geçmiş’e kaydedilir; gerek yoksa silebilirsin.</p>` : ''}
@@ -585,7 +587,7 @@ function viewNight() {
         <button class="btn primary${ui.pickerOpen ? ' on' : ''}" data-act="picker">${ui.pickerOpen ? ICON.check + '<span>Bitti</span>' : ICON.plus + '<span>Şarkı ekle</span>'}</button>
       </div>
     </div>
-    <div class="night-fields">
+    <div class="night-fields field">
       <label class="f"><span>Tarih</span><input type="date" value="${n.date}" data-nightfield="date"></label>
       <label class="f f-grow"><span>Gecenin adı</span><input value="${esc(n.name || '')}" placeholder="Örneğin: Cuma, Kafe Mavi, doğum günü" maxlength="60" data-nightfield="name"></label>
     </div>
@@ -777,7 +779,7 @@ function viewHistory() {
       <div>
         ${past.length ? list : '<div class="empty"><p>Henüz geçmiş gece yok.</p><p class="muted">Geceler ekranında bir gecede “Geceyi bitir” dediğinde liste buraya kaydedilir.</p></div>'}
       </div>
-      <aside>
+      <aside class="field">
         <h2 class="sec">En sık çalınanlar</h2>
         ${top.length ? `<ol class="toplist bars">${top.map((s) => `<li data-act="open" data-id="${s.id}"><div class="tl-row"><span class="tl-t">${esc(s.title)}</span><span class="muted">${counts.get(s.id)} gece</span></div><div class="bar"><i style="width:${Math.max(6, Math.round(counts.get(s.id) / maxC * 100))}%"></i></div></li>`).join('')}</ol>` : '<p class="muted">Gece listeleri oluştukça burada görünür.</p>'}
         ${data.songs.length ? `<h2 class="sec">Bir süredir çalmadıkların <span class="muted">son 30 gün</span></h2>
