@@ -439,3 +439,28 @@ html.dark { --played: rgba(110, 170, 100, .16); --played-ink: #9ccf90; }
 .cheer-stats { color: var(--muted); font-size: 14px; font-style: italic; margin: 0 0 22px; }
 @media (prefers-reduced-motion: reduce) { .cheer, .cheer-card { transition: none; } }
 @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .night-sum .first { display: none; } }
+
+/* v0.8.4 gece sonu animasyonu */
+.cheer { background: rgba(30, 14, 18, .45); transition: none; animation: cheerFade .3s ease-out both; }
+.cheer-card { opacity: 1; transform: none; transition: none; animation: cheerRise .55s cubic-bezier(.2, .9, .3, 1.15) both; }
+.cheer-burst { position: relative; width: 44px; height: 44px; margin: 0 auto; }
+.cheer-mark { position: relative; z-index: 1; display: block; animation: cheerPop .6s cubic-bezier(.3, 1.6, .5, 1) .18s both; transform-origin: 50% 60%; }
+.cheer-ring { position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: cheerRing .8s ease-out .3s both; }
+.cheer-burst i { position: absolute; left: 50%; top: 50%; margin: -4px 0 0 -3px; border-radius: 2px; opacity: 0; animation: cheerBit 1.1s cubic-bezier(.15, .7, .35, 1) calc(.3s + var(--d)) both; }
+.cheer-card h2, .cheer-line, .cheer-stats, .cheer-card .btn { animation: cheerUp .45s ease-out both; }
+.cheer-card h2 { animation-delay: .35s; }
+.cheer-line { animation-delay: .47s; }
+.cheer-stats { animation-delay: .57s; }
+.cheer-card .btn { animation-delay: .67s; }
+.cheer.out { animation: cheerFadeOut .25s ease-in both; }
+.cheer.out .cheer-card { animation: cheerSink .25s ease-in both; }
+@keyframes cheerFade { from { background: rgba(30, 14, 18, 0); } }
+@keyframes cheerFadeOut { to { background: rgba(30, 14, 18, 0); } }
+@keyframes cheerRise { from { opacity: 0; transform: translateY(24px) scale(.94); } }
+@keyframes cheerSink { to { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes cheerPop { from { transform: scale(0) rotate(-25deg); } 60% { transform: scale(1.18) rotate(6deg); } to { transform: none; } }
+@keyframes cheerRing { 0% { opacity: .55; transform: scale(.6); } 100% { opacity: 0; transform: scale(2.4); } }
+@keyframes cheerBit { 0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(.4); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 14px)) rotate(var(--r)) scale(1); } }
+@keyframes cheerUp { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .cheer, .cheer *, .cheer.out, .cheer.out .cheer-card { animation: none !important; } .cheer-burst i, .cheer-ring { display: none; } }
+.cheer-card h2, .cheer-line { position: relative; z-index: 2; }

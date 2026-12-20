@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.8.3';
+const APP_VERSION = '0.8.4';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -638,14 +638,34 @@ function showCheer(title, line, n) {
   const el = document.createElement('div');
   el.className = 'cheer'; el.id = 'cheer';
   el.innerHTML = `<div class="cheer-card" role="dialog" aria-modal="true">
-    <svg class="cheer-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c5.3 0 9.4 1.8 9.4 5.3 0 5-5.6 13.3-9.4 16.5-3.8-3.2-9.4-11.5-9.4-16.5C6.6 5.8 10.7 4 16 4z" fill="currentColor"/></svg>
+    <div class="cheer-burst" aria-hidden="true">${confetti()}<span class="cheer-ring"></span>
+    <svg class="cheer-mark" viewBox="0 0 32 32"><path d="M16 4c5.3 0 9.4 1.8 9.4 5.3 0 5-5.6 13.3-9.4 16.5-3.8-3.2-9.4-11.5-9.4-16.5C6.6 5.8 10.7 4 16 4z" fill="currentColor"/></svg></div>
     <h2>${esc(withName(title))}!</h2>
     <p class="cheer-line">${esc(line)}</p>
     <p class="cheer-stats">${ids.length} şarkı${mins ? ' · ' + mins + ' dakika' : ''} · ${esc(nightTitle({ ...n, archived: true }))}</p>
     <button class="btn primary" data-act="cheer-close">Teşekkürler</button>
   </div>`;
   document.body.appendChild(el);
-  requestAnimationFrame(() => el.classList.add('in'));
+}
+/* Gece sonu: işaretin etrafından dağılan küçük parçalar */
+function confetti() {
+  const cols = ['var(--accent)', '#c9a24a', '#d9a5ad', 'var(--muted)'];
+  let out = '';
+  for (let i = 0; i < 18; i++) {
+    const ang = Math.PI * (1.08 + (i / 17) * .84) + (Math.random() - .5) * .12; /* yalnız yukarı ve yanlara */
+    const dist = 60 + Math.random() * 50;
+    const x = Math.round(Math.cos(ang) * dist * 1.5), y = Math.round(Math.sin(ang) * dist * .7);
+    const r = Math.round(Math.random() * 360 - 180);
+    const w = i % 3 ? 6 : 8, h = i % 3 ? 10 : 8;
+    out += `<i style="--x:${x}px;--y:${y}px;--r:${r}deg;--d:${(Math.random() * .12).toFixed(2)}s;width:${w}px;height:${h}px;background:${cols[i % cols.length]};${i % 3 ? '' : 'border-radius:50%;'}"></i>`;
+  }
+  return out;
+}
+function closeCheer() {
+  const c = $('#cheer'); if (!c || c.classList.contains('out')) return;
+  c.classList.add('out');
+  const done = () => c.remove();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 260);
 }
 function nextFreeDate() {
   const taken = new Set(data.nights.filter((n) => !n.archived).map((n) => n.date));
@@ -897,7 +917,7 @@ document.addEventListener('click', (e) => {
     case 'night-new': newNight(t.dataset.date); break;
     case 'open-night': go('night', { nightId: id, pickerOpen: false }); break;
     case 'night-delete': deleteNight(id); break;
-    case 'cheer-close': { const c = $('#cheer'); if (c) c.remove(); break; }
+    case 'cheer-close': closeCheer(); break;
     case 'night-end': endNight(); break;
     case 'toggle-suggested': data.prefs.showSuggested = !data.prefs.showSuggested; save(); render(); break;
     case 'lib-view': data.prefs.libView = t.dataset.k; save(); render(); break;
