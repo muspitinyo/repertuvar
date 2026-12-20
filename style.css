@@ -464,3 +464,23 @@ html.dark { --played: rgba(110, 170, 100, .16); --played-ink: #9ccf90; }
 @keyframes cheerUp { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .cheer, .cheer *, .cheer.out, .cheer.out .cheer-card { animation: none !important; } .cheer-burst i, .cheer-ring { display: none; } }
 .cheer-card h2, .cheer-line { position: relative; z-index: 2; }
+
+/* v0.8.5 Geçmiş istatistik alanı: arka plandan bordoya yumuşak geçiş */
+:root { --stat-end: #6f2734; --stat-mid: var(--accent); }
+html.dark { --stat-end: #5e1f2a; --stat-mid: #5e1f2a; }
+.stats { position: relative; isolation: isolate; padding: 22px 26px 20px; margin: 18px 0 14px; }
+.stats::before {
+  content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 26px; filter: blur(9px);
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--stat-mid) 0%, var(--bg)) 0%,
+    color-mix(in srgb, var(--stat-mid) 9%, var(--bg)) 22%,
+    color-mix(in srgb, var(--stat-mid) 38%, var(--bg)) 44%,
+    color-mix(in srgb, var(--stat-end) 82%, var(--bg)) 56%,
+    var(--stat-end) 100%);
+}
+.stat:nth-child(2) span { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
+.stat:nth-child(n+3) b { color: #fff; }
+.stat:nth-child(n+3) span { color: rgba(255, 255, 255, .78); }
+@media (max-width: 760px) {
+  .stats::before { background: linear-gradient(160deg, color-mix(in srgb, var(--stat-mid) 6%, var(--bg)) 0%, color-mix(in srgb, var(--stat-mid) 30%, var(--bg)) 40%, color-mix(in srgb, var(--stat-end) 85%, var(--bg)) 55%, var(--stat-end) 100%); }
+}
