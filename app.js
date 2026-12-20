@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '0.9.4';
+const APP_VERSION = '0.9.5';
 const STORE_KEY = 'repertuvar.data.v1';
 const T = Theory;
 
@@ -199,7 +199,7 @@ function viewLibrary() {
     main = [...groups.keys()].sort((a, b) => (a === 'Sanatçısı yok') - (b === 'Sanatçısı yok') || collator.compare(a, b))
       .map((a) => `<li class="sec-row artist-row"><h2 class="sec">${esc(a)} <span class="muted">${groups.get(a).length} şarkı</span></h2></li>${groups.get(a).map(rowHTML).join('')}`).join('');
   } else {
-    main = (suggested.length ? '<li class="sec-row"><h2 class="sec">Bütün şarkılar <span class="muted">A’dan Z’ye</span></h2></li>' : '') + list.map(rowHTML).join('');
+    main = (suggested.length ? '<li class="sec-row"><h2 class="sec sec-split">Bütün şarkılar <span class="muted">A’dan Z’ye</span></h2></li>' : '') + list.map(rowHTML).join('');
   }
   const rows = (suggested.length ? `<li class="sug-group${showSug ? ' open' : ''}"><div class="sec-row"><button class="sec sec-toggle${showSug ? ' open' : ''}" data-act="toggle-suggested" aria-expanded="${showSug}"><span class="chev">${ICON.next}</span>Önerilen <span class="muted">en sık çalınanlar · ${suggested.length}</span></button></div>${showSug ? `<ul class="list sug-list">${suggested.map(rowHTML).join('')}</ul>` : ''}</li>` : '')
     + main;
@@ -552,9 +552,9 @@ function viewNights() {
     </div>
     <h2 class="sec">Bu gece <span class="muted">${fmtDate(today)}</span></h2>
     ${tonight.length ? `<ul class="list">${tonight.map(row).join('')}</ul>` : `<div class="inline-empty"><span class="muted">Bu gece için liste yok.</span><button class="btn" data-act="night-new" data-date="${today}">Bu geceyi başlat</button></div>`}
-    <h2 class="sec">Hazırlıktaki geceler</h2>
+    <h2 class="sec sec-split">Hazırlıktaki geceler</h2>
     ${upcoming.length ? `<ul class="list">${upcoming.map(row).join('')}</ul>` : '<p class="muted empty-line">Sonraki bir gece için liste hazırlamak istersen “Yeni gece hazırla”ya dokun, tarihini sonra seçersin.</p>'}
-    ${stale.length ? `<h2 class="sec">Bitirilmemiş geceler <span class="muted">tarihi geçti</span></h2><ul class="list">${stale.map(row).join('')}</ul><p class="hint">Bu gecelerde “Geceyi bitir” dersen Geçmiş’e kaydedilir; gerek yoksa silebilirsin.</p>` : ''}
+    ${stale.length ? `<h2 class="sec sec-split">Bitirilmemiş geceler <span class="muted">tarihi geçti</span></h2><ul class="list">${stale.map(row).join('')}</ul><p class="hint">Bu gecelerde “Geceyi bitir” dersen Geçmiş’e kaydedilir; gerek yoksa silebilirsin.</p>` : ''}
   </section>`;
 }
 
@@ -618,7 +618,7 @@ function viewPicker(n) {
   <aside class="picker">
     <input class="search" type="search" placeholder="Ara" value="${esc(ui.pickerQuery)}" data-input="pickerQuery" autocomplete="off" autocorrect="off">
     <div id="pickbody">${suggested.length ? `<h2 class="sec">Önerilen <span class="muted">en sık çalınanlar</span></h2><ul class="list compact">${suggested.map(item).join('')}</ul>` : ''}
-    <h2 class="sec">Bütün şarkılar</h2>
+    <h2 class="sec${suggested.length ? ' sec-split' : ''}">Bütün şarkılar</h2>
     <ul class="list compact">${all.map(item).join('') || '<li class="empty-note">Şarkı yok.</li>'}</ul></div>
   </aside>`;
 }
@@ -780,7 +780,7 @@ function viewHistory() {
       <aside class="field">
         <h2 class="sec">En sık çalınanlar</h2>
         ${top.length ? `<ol class="toplist bars">${top.map((s) => `<li data-act="open" data-id="${s.id}"><div class="tl-row"><span class="tl-t">${esc(s.title)}</span><span class="muted">${counts.get(s.id)} gece</span></div><div class="bar"><i style="width:${Math.max(6, Math.round(counts.get(s.id) / maxC * 100))}%"></i></div></li>`).join('')}</ol>` : '<p class="muted">Gece listeleri oluştukça burada görünür.</p>'}
-        ${data.songs.length ? `<h2 class="sec">Bir süredir çalmadıkların <span class="muted">son 30 gün</span></h2>
+        ${data.songs.length ? `<h2 class="sec sec-split">Bir süredir çalmadıkların <span class="muted">son 30 gün</span></h2>
         ${stale.length ? `<ul class="stalelist">${stale.map((s) => `<li data-act="open" data-id="${s.id}"><span>${esc(s.title)}</span><span class="muted">${last.has(s.id) ? fmtDate(last.get(s.id), { day: 'numeric', month: 'short' }) : 'hiç çalınmadı'}</span></li>`).join('')}</ul>` : `<p class="muted">Hepsini yakın zamanda çaldın.</p>`}` : ''}
       </aside>
     </div>

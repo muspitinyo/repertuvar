@@ -563,3 +563,10 @@ html.dark .sec-toggle .chev { background: linear-gradient(180deg, #8e3a48, #6e26
 @media (max-width: 900px) { .sug-group .sug-list::before { left: -14px; } }
 .sug-group .sug-list > .row:last-child::after { display: none; }
 .list > li.sug-group + li.sec-row { display: flow-root; }
+
+/* v0.9.5 bölüm ayırıcı: başlığın üstünde, boşluğun ortasında ince bordo çizgi (düzen değişmez) */
+.sec-split { position: relative; }
+.sec-split::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 55%, transparent) 45%, transparent 100%); }
+.sec-row .sec-split::before { top: -10px; }
+.two-col aside .sec-split::before { top: -8px; }
